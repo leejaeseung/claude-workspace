@@ -10,7 +10,9 @@
 |---|---|---|---|---|---|---|---|---|
 | 혈관수첩 | [hyeolgwan-sucheop.md](hyeolgwan-sucheop.md) | DROPPED | 0 | v1.1 | 3.17 → 3.00 → 3.17 → 3.17 | 2 | 2026-11-23 | - (v3 양방향 천자 처방전 시도 3.17, 정체 2·단계 0 2회 실패로 중단) |
 | 구역 인수장 | [guyeok-insujang.md](guyeok-insujang.md) | DROPPED | 0 | v1 | 2.83 → 3.33 → 2.83 | 1 | 2026-11-28 | - (v2 품앗이 짝 공동 장부 UPGRADE 2.83 < 3.0으로 중단: 시딩 비용·카톡 대비 우위 미증명·지불 주체 없음·사진/링크 보안) |
-| 무급 구간 장부 | [mugeup-gugan-jangbu.md](mugeup-gugan-jangbu.md) | ACTIVE | 0 | v1 | 2.83 → 3.17 | 0 | 2026-11-28 | market 2 해소(원청 앱 흡수 대비 독립 본인 기록 포지션), 수동 태그 지속성, 배터리·정확도 상충, '좌표 미저장'·'변경 불가 해시' 문구 정정, 노조 파일럿 MOU |
+| 무급 구간 장부 | [mugeup-gugan-jangbu.md](mugeup-gugan-jangbu.md) | ACTIVE | 1 | v2 | 2.83 → 3.17 → 3.50 | 0 | 2026-11-28 | 단계 2: '원청 대조'는 2차 가설로 격하(입력 경로 없음). 일상 보상·재방문 설계, 첫 3일 터미널 학습 공백, 중립적 알림 문구, 원좌표 암호화·앱 잠금·백업, 노조 지부 이름·기한·수치 목표(MOU), 정확도 정의·라벨 수집, 66.5% 수요 약화 대응 |
+| 한도지킴 | [hando-jikim.md](hando-jikim.md) | ACTIVE | 0 | v1.1 | 2.83 → 3.17 | 0 | 2026-11-28 | OCR 제거·수동 입력 우선, PWA 체험판/네이티브 분리, 공공 흡수 대응, 유학생 인터뷰 10~20명. 사장님 카드와 병합 검토 |
+| 사장님 카드 | [sajangnim-card.md](sajangnim-card.md) | ACTIVE | 0 | v1.1 | 2.17 → 3.17 | 0 | 2026-11-28 | 리텐션 구조 부재(한도지킴 병합 검토), 사장 반응 파일럿, 확인서 중복·WorkMate 겹침 증명 |
 
 ## 실행 로그
 
@@ -36,6 +38,7 @@
 | 2026-11-27 20:04 | NEW | **불완전 실행(사용량 한도)** — 구역 인수장 / 무급 구간 장부 / 정차 5분 (택배 위탁 기사) | 존재 확인 서브에이전트 중 한도 429로 중단, 통과·탈락 판정 없음, 후보 3개 심사 대기로 이월 | - | [2026-11-27-2004-no-pass.md](2026-11-27-2004-no-pass.md) |
 | 2026-11-28 10:13 | PENDING (NEW 생략) | PENDING: 구역 인수장 / 무급 구간 장부 / 정차 5분 (택배 위탁 기사, 11-27 20:04 이월분) | 구역 인수장·무급 구간 장부 유망 후보로 ACTIVE 단계 0 등록(KILL 0, 평균 ≥ 3.0, 통과 기준 평균 3.5 미달), 정차 5분 탈락(2.33 → 개선 라운드 2.50, 휘슬 99개 지자체 통합·v2 증빙첩은 해외 동일 개념 EXISTS 경계). 심사위원 36명 실행 | 구역 인수장 2.83 → 3.33 (UR3·C4·M2·F4·B3·R4) / 무급 구간 장부 2.83 → 3.17 (UR3·C4·M2·F3·B3·R4) / 정차 5분 2.33 → 2.50 | [guyeok-insujang.md](guyeok-insujang.md), [mugeup-gugan-jangbu.md](mugeup-gugan-jangbu.md) |
 | 2026-11-28 10:29 | UPGRADE → NEW | UPGRADE: 구역 인수장 v2 / NEW: 한도지킴 · 사장님 카드 · 건보·연장 방어선 (외국인 유학생 시간제취업) | 구역 인수장 **DROPPED**(3.33 → 2.83). NEW는 **불완전 실행** — 존재 확인 A·C DIFFERENTIATED, J EXISTS, 심사 직전 사용량 한도로 중단 → A·C 심사 대기로 이월 | 2.83 / - | [2026-11-28-1029-no-pass.md](2026-11-28-1029-no-pass.md) |
+| 2026-11-28 15:11 | PENDING → UPGRADE | PENDING: 한도지킴 / 사장님 카드 (유학생 시간제취업, 10:29 이월분). UPGRADE: 무급 구간 장부 v2 | PENDING: 두 후보 1차(2.83 / 2.17)·개선 라운드(3.17 / 3.17) 후 KILL 0·평균 ≥ 3.0 유망으로 ACTIVE 단계 0 등록(WorkMate·알바로그 추가 기록). UPGRADE: **승급** 단계 0→1, 통과 기준 충족(KILL 0, 평균 3.50, creativity 4·user-reality 3). 심사위원 36명 실행. NEW 생략(후보 2건 등록으로 갈음) | 한도지킴 2.83 → 3.17 / 사장님 카드 2.17 → 3.17 / 무급 구간 장부 3.17 → 3.50 (UR3·C4·M3·F4·B3·R4) | [hando-jikim.md](hando-jikim.md), [sajangnim-card.md](sajangnim-card.md), [mugeup-gugan-jangbu.md](mugeup-gugan-jangbu.md) |
 
 ## 심사 대기 후보
 
@@ -43,8 +46,6 @@
 
 | 등록일 | 후보 | 존재 확인 판정 | 후보 블록 | 출처 실행 |
 |---|---|---|---|---|
-| 2026-11-28 | 한도지킴 (유학생 시간제취업 주간 한도 게이지) | DIFFERENTIATED | [pending/2026-11-28-hando-jikim.md](pending/2026-11-28-hando-jikim.md) | [2026-11-28-1029-no-pass.md](2026-11-28-1029-no-pass.md) |
-| 2026-11-28 | 사장님 카드 (사업주에게 보여주는 근무 한도·고용 책임 카드) | DIFFERENTIATED | [pending/2026-11-28-sajangnim-card.md](pending/2026-11-28-sajangnim-card.md) | [2026-11-28-1029-no-pass.md](2026-11-28-1029-no-pass.md) |
 
 ## 탐색 도메인 기록
 
