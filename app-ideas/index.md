@@ -11,7 +11,7 @@
 | 혈관수첩 | [hyeolgwan-sucheop.md](hyeolgwan-sucheop.md) | DROPPED | 0 | v1.1 | 3.17 → 3.00 → 3.17 → 3.17 | 2 | 2026-11-23 | - (v3 양방향 천자 처방전 시도 3.17, 정체 2·단계 0 2회 실패로 중단) |
 | 구역 인수장 | [guyeok-insujang.md](guyeok-insujang.md) | DROPPED | 0 | v1 | 2.83 → 3.33 → 2.83 | 1 | 2026-11-28 | - (v2 품앗이 짝 공동 장부 UPGRADE 2.83 < 3.0으로 중단: 시딩 비용·카톡 대비 우위 미증명·지불 주체 없음·사진/링크 보안) |
 | 무급 구간 장부 | [mugeup-gugan-jangbu.md](mugeup-gugan-jangbu.md) | DROPPED | 1 | v2 | 2.83 → 3.17 → 3.50 → 2.83 | 0 | 2026-11-28 | - (v3 단계 2 시도 2.83 < 3.0으로 중단: 일상 보상이 행동 불가, 지불·유통 경로 없음, 권한·온보딩 서술 오류, 위협 모델 부재) |
-| 한도지킴 | [hando-jikim.md](hando-jikim.md) | ACTIVE | 0 | v1.1 | 2.83 → 3.17 | 0 | 2026-11-28 | OCR 제거·수동 입력 우선, PWA 체험판/네이티브 분리, 공공 흡수 대응, 유학생 인터뷰 10~20명. 사장님 카드와 병합 검토 |
+| 한도지킴 | [hando-jikim.md](hando-jikim.md) | ACTIVE | 0 | v1.2 | 2.83 → 3.17 → 3.17 | 1 | 2026-11-29 | 입력 3개 이하 첫 판정·비자유형 프리셋 vs 20/25/30/35 상충 원칙, 제안 없이 열 계기, uni2study 추정기 직접 확인, 시장 규모 3단계 산정, E1(행동 지표)·E2(서면 게재). 다음에도 3.5 미달·+0.2 미만이면 정체 2로 중단 |
 | 사장님 카드 | [sajangnim-card.md](sajangnim-card.md) | ACTIVE | 0 | v1.1 | 2.17 → 3.17 | 0 | 2026-11-28 | 리텐션 구조 부재(한도지킴 병합 검토), 사장 반응 파일럿, 확인서 중복·WorkMate 겹침 증명 |
 
 ## 실행 로그
@@ -40,6 +40,7 @@
 | 2026-11-28 10:29 | UPGRADE → NEW | UPGRADE: 구역 인수장 v2 / NEW: 한도지킴 · 사장님 카드 · 건보·연장 방어선 (외국인 유학생 시간제취업) | 구역 인수장 **DROPPED**(3.33 → 2.83). NEW는 **불완전 실행** — 존재 확인 A·C DIFFERENTIATED, J EXISTS, 심사 직전 사용량 한도로 중단 → A·C 심사 대기로 이월 | 2.83 / - | [2026-11-28-1029-no-pass.md](2026-11-28-1029-no-pass.md) |
 | 2026-11-28 15:11 | PENDING → UPGRADE | PENDING: 한도지킴 / 사장님 카드 (유학생 시간제취업, 10:29 이월분). UPGRADE: 무급 구간 장부 v2 | PENDING: 두 후보 1차(2.83 / 2.17)·개선 라운드(3.17 / 3.17) 후 KILL 0·평균 ≥ 3.0 유망으로 ACTIVE 단계 0 등록(WorkMate·알바로그 추가 기록). UPGRADE: **승급** 단계 0→1, 통과 기준 충족(KILL 0, 평균 3.50, creativity 4·user-reality 3). 심사위원 36명 실행. NEW 생략(후보 2건 등록으로 갈음) | 한도지킴 2.83 → 3.17 / 사장님 카드 2.17 → 3.17 / 무급 구간 장부 3.17 → 3.50 (UR3·C4·M3·F4·B3·R4) | [hando-jikim.md](hando-jikim.md), [sajangnim-card.md](sajangnim-card.md), [mugeup-gugan-jangbu.md](mugeup-gugan-jangbu.md) |
 | 2026-11-28 20:08 | UPGRADE → NEW | UPGRADE: 무급 구간 장부 v3 (단계 1→2 시도) / NEW: 표시사항 한 장(→원재료 장부) · 원재료 회수 지킴이 · 단골 알레르기 기억 (영업 신고 소규모 홈베이킹·디저트 제조자) | 무급 구간 장부 **DROPPED**(3.50 → 2.83, pipeline 'now < 3.0'). NEW: 통과 없음 (표시사항 한 장 DIFFERENTIATED→라벨큐 발견으로 EXISTS(경계), 1차 2.17·개선 라운드 2.50 탈락 / 회수 지킴이 market KILL 2.08 / 알레르기 기억 EXISTS). 심사위원 24명 실행 | 무급 구간 장부 3.50 → 2.83 (UR3·C3·M2·F3·B3·R3) / 표시사항 한 장 2.17 → 2.50 (UR2·C3·M2·F3·B2·R3) | [mugeup-gugan-jangbu.md](mugeup-gugan-jangbu.md), [2026-11-28-2008-no-pass.md](2026-11-28-2008-no-pass.md) |
+| 2026-11-29 | UPGRADE | 한도지킴 (단계 0, v2 근무처별 규칙 엔진+답장 문장, 사장님 카드 아이디어 흡수) | 유지 (KILL 0, 3.17 < 3.5, 정체 0→1, 유효한 개선만 v1.2 반영). 존재 재확인 8회: uni2study D-2 한도 추정기(웹) 신규 발견·열람 불가, DIFFERENTIATED 유지(좁아짐). 최대 비판: 사용자 입력 규칙이라 ShiftWise 커스텀 한도와 차이 얇고 월 0~3회 사용 | 3.17 → 3.17 (UR3·C3·M3·F4·B3·R3) | [hando-jikim.md](hando-jikim.md) |
 
 ## 심사 대기 후보
 
