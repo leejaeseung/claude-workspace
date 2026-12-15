@@ -42,7 +42,7 @@ const SAMPLE: Record<string, unknown> = {
 
 for (const [id, root] of SCHEMAS) {
   test(`renders every top-level field of ${id}`, () => {
-    const ctx: FieldCtx = { root, schemaId: id, readonly: false, onSet: () => {} };
+    const ctx: FieldCtx = { root, schemaId: id, readonly: false, onSet: () => {}, onRename: () => {} };
     const props = resolve(root, root).properties ?? {};
     let html = 0;
     for (const value of [{}, SAMPLE[id]]) {
@@ -62,10 +62,33 @@ for (const [id, root] of SCHEMAS) {
 
 test('secrets render as password inputs, enums as selects', () => {
   const [, root] = SCHEMAS[0];
-  const ctx: FieldCtx = { root, schemaId: 'claude-settings', readonly: false, onSet: () => {} };
+  const ctx: FieldCtx = { root, schemaId: 'claude-settings', readonly: false, onSet: () => {}, onRename: () => {} };
   const env = renderToString(<Field ctx={ctx} schema={schemaAt(root, ['env'])} path={['env']} value={{ ANTHROPIC_API_KEY: 'sk-secret' }} />);
   assert.match(env, /type="password"/);
   const mode = renderToString(<Field ctx={ctx} schema={schemaAt(root, ['permissions', 'defaultMode'])} path={['permissions', 'defaultMode']} value="plan" />);
   assert.match(mode, /<select/);
   assert.match(mode, /acceptEdits/);
+});
+
+test('permission lists get the rule builder; maps get rename/duplicate and templates', () => {
+  const [, claude] = SCHEMAS[0];
+  const ctx: FieldCtx = { root: claude, schemaId: 'claude-settings', readonly: false, onSet: () => {}, onRename: () => {} };
+  const allow = renderToString(<Field ctx={ctx} schema={schemaAt(claude, ['permissions', 'allow'])} path={['permissions', 'allow']} value={['Bash(ls)']} />);
+  assert.match(allow, /규칙 추가/);
+  const env = renderToString(<Field ctx={ctx} schema={schemaAt(claude, ['env'])} path={['env']} value={{ FOO: '1' }} />);
+  assert.match(env, /이름 바꾸기/);
+  assert.match(env, /복제/);
+
+  const [, piModels] = SCHEMAS[2];
+  const pctx: FieldCtx = { ...ctx, root: piModels, schemaId: 'pi-models' };
+  const providers = renderToString(<Field ctx={pctx} schema={schemaAt(piModels, ['providers'])} path={['providers']} value={{}} />);
+  assert.match(providers, /템플릿으로 추가/);
+  assert.match(providers, /Ollama/);
+});
+
+test('read-only files show no add/delete controls', () => {
+  const [, claude] = SCHEMAS[0];
+  const ctx: FieldCtx = { root: claude, schemaId: 'claude-settings', readonly: true, onSet: () => {}, onRename: () => {} };
+  const out = renderToString(<Field ctx={ctx} schema={schemaAt(claude, ['env'])} path={['env']} value={{ FOO: '1' }} />);
+  assert.doesNotMatch(out, /이름 바꾸기|삭제|추가/);
 });

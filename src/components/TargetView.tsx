@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api, BridgeError, type Target } from '../lib/api';
 import { CURATED } from '../lib/curated';
-import { getAt, isSecretKey, lineDiff, parseLoose, setAt, type Path } from '../lib/jsonc';
-import { resolve, schemaAt, type Schema } from '../lib/schema';
+import { getAt, isSecretKey, lineDiff, parseLoose, renameKey, setAt, type Path } from '../lib/jsonc';
+import { resolve, schemaAt, widgetFor, type Schema } from '../lib/schema';
 import { loadSchema } from '../lib/schemas';
-import { Field, type FieldCtx } from './Field';
+import { AddSettingDialog } from './AddSettingDialog';
+import { Field, initialFor, type FieldCtx } from './Field';
 
 type Tab = 'main' | 'all' | 'raw';
 
@@ -26,6 +27,48 @@ export function TargetView({ target, home, onSaved }: { target: Target; home: st
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState('');
   const [backups, setBackups] = useState<string[] | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [focus, setFocus] = useState<Path | null>(null);
+  // Undo/redo of edits made through the form (the raw editor also has the textarea's own undo).
+  const [past, setPast] = useState<string[]>([]);
+  const [future, setFuture] = useState<string[]>([]);
+  const lastRaw = useRef(false);
+
+  // Mirrors `text` so edits can read the latest value without side effects inside state updaters.
+  const textRef = useRef('');
+  useEffect(() => {
+    textRef.current = text;
+  }, [text]);
+
+  /** Applies an edit and records the previous text for undo. Raw typing is grouped into one step. */
+  const commit = useCallback((next: string | ((t: string) => string), raw = false) => {
+    const prev = textRef.current;
+    const value = typeof next === 'function' ? next(prev) : next;
+    if (value === prev) return;
+    if (!(raw && lastRaw.current)) setPast((p) => [...p.slice(-199), prev]);
+    setFuture([]);
+    lastRaw.current = raw;
+    textRef.current = value;
+    setText(value);
+  }, []);
+
+  const undo = useCallback(() => {
+    if (!past.length) return;
+    const prev = past[past.length - 1];
+    setPast(past.slice(0, -1));
+    setFuture((f) => [text, ...f]);
+    setText(prev);
+    lastRaw.current = false;
+  }, [past, text]);
+
+  const redo = useCallback(() => {
+    if (!future.length) return;
+    const [next, ...rest] = future;
+    setFuture(rest);
+    setPast((p) => [...p, text]);
+    setText(next);
+    lastRaw.current = false;
+  }, [future, text]);
 
   const isMarkdown = target.kind === 'markdown';
   const curated = target.schema ? CURATED[target.schema] : undefined;
@@ -37,6 +80,8 @@ export function TargetView({ target, home, onSaved }: { target: Target; home: st
       const base = r.text ?? '';
       setLoaded({ base, hash: r.hash, exists: r.text !== null });
       setText(base);
+      setPast([]);
+      setFuture([]);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -54,6 +99,8 @@ export function TargetView({ target, home, onSaved }: { target: Target; home: st
         const base = r.text ?? '';
         setLoaded({ base, hash: r.hash, exists: r.text !== null });
         setText(base);
+        setPast([]);
+        setFuture([]);
         setError(null);
       },
       (e) => !cancelled && setError(e instanceof Error ? e.message : String(e)),
@@ -69,16 +116,64 @@ export function TargetView({ target, home, onSaved }: { target: Target; home: st
 
   const onSet = useCallback(
     (path: Path, value: unknown) => {
-      setText((t) => setAt(t, path, value));
+      commit((t) => setAt(t, path, value));
       setNotice(null);
     },
-    [],
+    [commit],
+  );
+
+  const onRename = useCallback(
+    (objPath: Path, from: string, to: string) => {
+      try {
+        commit((t) => renameKey(t, objPath, from, to));
+        setFocus([...objPath, to]);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
+    },
+    [commit],
   );
 
   const ctx: FieldCtx | null = useMemo(
-    () => (schema ? { root: schema, schemaId: target.schema ?? '', readonly: target.readonly, onSet } : null),
-    [schema, target.schema, target.readonly, onSet],
+    () => (schema ? { root: schema, schemaId: target.schema ?? '', readonly: target.readonly, onSet, onRename, focus } : null),
+    [schema, target.schema, target.readonly, onSet, onRename, focus],
   );
+
+  const canAdd = !!schema && !target.readonly && !isMarkdown && target.id !== 'claude.user.state';
+
+  // ⌘K: add a setting. ⌘Z / ⇧⌘Z: undo / redo form edits (text fields keep their own undo).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'k' && canAdd) {
+        e.preventDefault();
+        setAdding(true);
+        return;
+      }
+      const el = e.target as HTMLElement;
+      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return;
+      if (k === 'z' && !e.shiftKey) (e.preventDefault(), undo());
+      if ((k === 'z' && e.shiftKey) || k === 'y') (e.preventDefault(), redo());
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canAdd, undo, redo]);
+
+  // The highlight fades after a few seconds.
+  useEffect(() => {
+    if (!focus) return;
+    const t = setTimeout(() => setFocus(null), 4000);
+    return () => clearTimeout(t);
+  }, [focus]);
+
+  const pickSetting = (path: Path, exists: boolean, entrySchema: Schema) => {
+    if (!exists && schema) commit((t) => setAt(t, path, initialFor(widgetFor(entrySchema, schema))));
+    setAdding(false);
+    setQuery('');
+    setTab('all');
+    setFocus(path);
+  };
 
   const save = async () => {
     if (!loaded) return;
@@ -193,6 +288,11 @@ export function TargetView({ target, home, onSaved }: { target: Target; home: st
             원본
           </button>
           {tab === 'all' ? <input className="input search" placeholder="키 이름·설명 검색" value={query} onChange={(e) => setQuery(e.target.value)} /> : null}
+          {canAdd ? (
+            <button type="button" className={`primary add-btn ${tab === 'all' ? '' : 'push'}`} onClick={() => setAdding(true)} title="⌘K">
+              + 설정 추가
+            </button>
+          ) : null}
         </nav>
       ) : null}
 
@@ -202,7 +302,7 @@ export function TargetView({ target, home, onSaved }: { target: Target; home: st
         ) : target.id === 'claude.user.state' ? (
           <McpOverview value={parsed.value} />
         ) : tab === 'raw' || isMarkdown || !target.schema ? (
-          <RawEditor text={text} setText={setText} readonly={target.readonly} markdown={isMarkdown} />
+          <RawEditor text={text} setText={(t) => commit(t, true)} readonly={target.readonly} markdown={isMarkdown} />
         ) : parsed.error ? (
           <div className="banner error">파일에 문법 오류가 있어 화면으로 편집할 수 없습니다. 원본 탭에서 고쳐 주세요.</div>
         ) : !ctx ? (
@@ -226,8 +326,14 @@ export function TargetView({ target, home, onSaved }: { target: Target; home: st
       {!target.readonly ? (
         <footer className="savebar">
           <span className="muted">{dirty ? '저장하지 않은 변경이 있습니다' : '변경 없음'}</span>
-          <button type="button" disabled={!dirty} onClick={() => loaded && setText(loaded.base)}>
-            되돌리기
+          <button type="button" disabled={!past.length} onClick={undo} title="⌘Z">
+            실행 취소
+          </button>
+          <button type="button" disabled={!future.length} onClick={redo} title="⇧⌘Z">
+            다시 실행
+          </button>
+          <button type="button" disabled={!dirty} onClick={() => loaded && commit(loaded.base)} title="불러온 상태로 되돌립니다 (실행 취소 가능)">
+            모두 되돌리기
           </button>
           <button type="button" className="primary" disabled={!dirty} onClick={() => setReviewing(true)}>
             변경 확인 후 저장…
@@ -235,6 +341,7 @@ export function TargetView({ target, home, onSaved }: { target: Target; home: st
         </footer>
       ) : null}
 
+      {adding && schema ? <AddSettingDialog root={schema} value={parsed.value} onPick={(e, exists) => pickSetting(e.path, exists, e.schema)} onClose={() => setAdding(false)} /> : null}
       {reviewing && loaded ? <DiffDialog before={loaded.base} after={text} saving={saving} onCancel={() => setReviewing(false)} onConfirm={save} /> : null}
     </div>
   );

@@ -1,6 +1,6 @@
 // All edits go through jsonc-parser: only the changed key is rewritten, so comments, key order and
 // keys this app does not know about stay exactly as they were.
-import { applyEdits, modify, parse, type FormattingOptions, type ParseError } from 'jsonc-parser';
+import { applyEdits, findNodeAtLocation, modify, parse, parseTree, type FormattingOptions, type ParseError } from 'jsonc-parser';
 
 export type Path = (string | number)[];
 
@@ -74,4 +74,26 @@ export function isSecretKey(key: string | number | undefined, path: Path = []): 
   // Values inside env / headers maps whose name suggests a credential.
   const parent = path[path.length - 2];
   return (parent === 'env' || parent === 'headers') && /(key|token|secret|pass|auth)/i.test(key);
+}
+
+/**
+ * Renames the key `from` to `to` inside the object at `objPath`, in place: only the key's string
+ * literal changes, so the entry keeps its position, value formatting and comments.
+ */
+export function renameKey(text: string, objPath: Path, from: string, to: string): string {
+  if (from === to) return text;
+  const tree = parseTree(text);
+  const prop = tree ? findNodeAtLocation(tree, [...objPath, from])?.parent : undefined;
+  const keyNode = prop?.type === 'property' ? prop.children?.[0] : undefined;
+  if (!keyNode) throw new Error(`${[...objPath, from].join('.')} 키를 찾을 수 없습니다`);
+  const parent = findNodeAtLocation(tree!, objPath);
+  if (parent?.children?.some((c) => c.children?.[0]?.value === to)) throw new Error(`이미 "${to}" 키가 있습니다`);
+  return text.slice(0, keyNode.offset) + JSON.stringify(to) + text.slice(keyNode.offset + keyNode.length);
+}
+
+/** First name not already used in `taken`: name-copy, name-copy-2, ... */
+export function copyName(name: string, taken: string[]): string {
+  let candidate = `${name}-copy`;
+  for (let i = 2; taken.includes(candidate); i++) candidate = `${name}-copy-${i}`;
+  return candidate;
 }
