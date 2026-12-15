@@ -17,18 +17,15 @@ Claude Code, pi, oh-my-openagent의 설정 파일을 macOS 앱 화면에서 보�
 
 1. Apple Silicon(M1 이후)은 `AgentConfigManager-mac-arm64.tar.gz`, Intel Mac은 `-x64`를 받아 압축을 풉니다.
 2. `Agent Config Manager.app`을 `/Applications`로 옮깁니다.
-3. 서명되지 않은 앱이라 처음에는 "손상되었다"거나 "열 수 없다"고 나올 수 있습니다. 터미널에서 한 번 실행하세요.
+3. 서명되지 않은 앱이라 처음 한 번은 터미널에서 아래 두 명령을 **순서대로** 실행해야 열립니다. Linux에서 패키징하면서 원래 서명이 깨졌기 때문에, Apple Silicon에서는 두 번째 명령(임시 서명)까지 꼭 필요합니다.
    ```bash
    xattr -cr "/Applications/Agent Config Manager.app"
-   ```
-   그래도 열리지 않으면 이 명령을 실행하세요.
-   ```bash
    codesign --force --deep -s - "/Applications/Agent Config Manager.app"
    ```
 
 ## Mac에서 직접 빌드
 
-직접 빌드한 앱은 다운로드 격리 표시가 붙지 않아서 위의 `xattr` 단계가 필요 없습니다.
+Mac에서 직접 빌드하면 위의 두 명령이 필요 없습니다.
 
 ```bash
 npm install
