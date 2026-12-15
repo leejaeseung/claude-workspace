@@ -1,0 +1,72 @@
+# Agent Config Manager
+
+Claude Code, pi, oh-my-openagent의 설정 파일을 macOS 앱 화면에서 보고 고치는 도구입니다. 기획: [docs/SPEC.md](docs/SPEC.md)
+
+- **주요 설정**: 도구마다 자주 바꾸는 항목(모델, 권한, 환경 변수, 에이전트별 모델 등)을 한국어 이름으로 모았습니다
+- **전체 설정**: 각 도구의 공식 JSON 스키마로 모든 키의 입력 화면을 자동으로 만들고, 검색할 수 있습니다
+- **원본**: JSON/JSONC 원문, CLAUDE.md·AGENTS.md를 직접 편집합니다
+- **안전한 저장**
+  - 바꾼 키만 고칩니다(주석·키 순서·모르는 키 보존)
+  - 저장 전에 바뀌는 줄을 보여 줍니다
+  - 저장할 때마다 자동으로 백업하고, 백업으로 되돌릴 수 있습니다
+  - 불러온 뒤 다른 프로그램이 파일을 바꿨으면 저장하지 않습니다
+  - 문법이 틀리면 저장하지 않습니다
+- API 키·토큰처럼 보이는 값은 가려서 보여 줍니다
+
+## 설치 (미리 빌드한 앱)
+
+1. Apple Silicon(M1 이후)은 `AgentConfigManager-mac-arm64.tar.gz`, Intel Mac은 `-x64`를 받아 압축을 풉니다.
+2. `Agent Config Manager.app`을 `/Applications`로 옮깁니다.
+3. 서명되지 않은 앱이라 처음에는 "손상되었다"거나 "열 수 없다"고 나올 수 있습니다. 터미널에서 한 번 실행하세요.
+   ```bash
+   xattr -cr "/Applications/Agent Config Manager.app"
+   ```
+   그래도 열리지 않으면 이 명령을 실행하세요.
+   ```bash
+   codesign --force --deep -s - "/Applications/Agent Config Manager.app"
+   ```
+
+## Mac에서 직접 빌드
+
+직접 빌드한 앱은 다운로드 격리 표시가 붙지 않아서 위의 `xattr` 단계가 필요 없습니다.
+
+```bash
+npm install
+npm start              # 개발 실행
+npm run package:mac    # out/ 에 arm64·x64 .app 생성 (arm64만: npm run build && node scripts/package-mac.mjs arm64)
+npm test               # 단위·렌더링 테스트
+```
+
+## 구조
+
+```
+electron/
+  main.ts            창, IPC (파일 ID로만 읽고 씀, 프로젝트 폴더는 네이티브 대화상자로만 선택)
+  preload.ts         window.acm 브리지
+  core/registry.ts   지원 파일 목록과 경로 결정 (사용자·프로젝트·관리형·구버전)
+  core/fileops.ts    읽기, 충돌 감지, 백업(파일당 30개), 문법 검사, 원자적 쓰기, 백업 복원
+src/
+  lib/schema.ts      JSON Schema → 입력 위젯 결정 ($ref, anyOf, enum, map, 객체 목록)
+  lib/jsonc.ts       jsonc-parser로 바꾼 키만 수정, 줄 단위 비교, 비밀값 판별
+  lib/curated.ts     "주요 설정" 탭 항목과 한국어 이름
+  components/        Field(재귀 입력), TargetView(탭·저장·백업)
+schemas/             각 도구의 공식 스키마 사본 (2026-12-15 받음)
+```
+
+## 스키마 갱신
+
+도구가 새 설정을 추가하면 스키마만 다시 받으면 됩니다. 스키마에 없는 키도 "스키마에 없는 키" 칸에 보이고 그대로 보존됩니다.
+
+```bash
+curl -L -o schemas/claude-settings.schema.json https://json.schemastore.org/claude-code-settings.json
+curl -L -o schemas/omo.schema.json https://raw.githubusercontent.com/code-yeongyu/oh-my-openagent/dev/assets/omo.schema.json
+curl -L -o schemas/pi-settings.schema.json https://pi.dev/schemas/settings.schema.json
+curl -L -o schemas/pi-models.schema.json https://pi.dev/schemas/models.schema.json
+```
+
+## 알려진 제한
+
+- `~/.claude.json`은 Claude Code가 계속 다시 쓰는 파일이라 읽기만 합니다. MCP 서버 목록만 보여 줍니다.
+- pi의 `auth.json`은 형식이 공개되지 않았고 인증 정보가 들어 있어 다루지 않습니다.
+- `PI_CODING_AGENT_DIR`처럼 셸에서 설정 위치를 바꾼 경우는 따르지 않습니다. Finder에서 실행한 앱은 셸 환경 변수를 받지 못하기 때문입니다.
+- 사용자와 프로젝트 설정을 합친 "실제 적용값" 보기는 다음 버전 후보입니다(SPEC 8절).

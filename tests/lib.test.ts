@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+import { getAt, isSecretKey, lineDiff, parseLoose, setAt } from '../src/lib/jsonc.ts';
+import { mismatch, schemaAt, widgetFor, type Schema } from '../src/lib/schema.ts';
+
+const load = (f: string) => JSON.parse(readFileSync(new URL(`../schemas/${f}`, import.meta.url), 'utf8')) as Schema;
+const claude = load('claude-settings.schema.json');
+const omo = load('omo.schema.json');
+const piSettings = load('pi-settings.schema.json');
+const piModels = load('pi-models.schema.json');
+const w = (root: Schema, path: string) => widgetFor(schemaAt(root, path.split('.')), root);
+
+test('setAt keeps comments, unknown keys and indentation', () => {
+  const src = '{\n    // my default\n    "model": "opus",\n    "futureKey": { "x": 1 }\n}\n';
+  const out = setAt(src, ['permissions', 'defaultMode'], 'plan');
+  assert.match(out, /\/\/ my default/);
+  assert.deepEqual(getAt(parseLoose(out).value, ['futureKey']), { x: 1 });
+  assert.match(out, /"model": "opus",\n/);
+  assert.match(out, /\n {8}"defaultMode": "plan"/);
+  assert.deepEqual(getAt(parseLoose(out).value, ['permissions', 'defaultMode']), 'plan');
+
+  // Removing a key drops only that key; a comment above another key stays.
+  const removed = setAt(out, ['futureKey'], undefined);
+  assert.equal(getAt(parseLoose(removed).value, ['futureKey']), undefined);
+  assert.match(removed, /\/\/ my default\n {4}"model": "opus"/);
+});
+
+test('setAt works on an empty / new file', () => {
+  const out = setAt('', ['env', 'FOO'], 'bar');
+  assert.deepEqual(parseLoose(out).value, { env: { FOO: 'bar' } });
+});
+
+test('widgets from the real Claude Code schema', () => {
+  assert.equal(w(claude, 'permissions.defaultMode').kind, 'enum');
+  const theme = w(claude, 'theme');
+  assert.ok(theme.kind === 'enum' && theme.allowCustom && theme.options.includes('dark'));
+  assert.equal(w(claude, 'permissions.allow').kind, 'list');
+  assert.equal(w(claude, 'env').kind, 'map');
+  assert.equal(w(claude, 'alwaysThinkingEnabled').kind, 'boolean');
+  assert.equal(w(claude, 'cleanupPeriodDays').kind, 'number');
+  assert.equal(w(claude, 'statusLine').kind, 'object');
+});
+
+test('widgets from the omo and pi schemas', () => {
+  assert.equal(w(omo, 'agents').kind, 'map');
+  assert.equal(w(omo, 'categories').kind, 'map');
+  assert.equal(w(omo, 'disabled_skills').kind, 'list');
+  assert.equal(widgetFor(schemaAt(omo, ['agents', 'oracle', 'model']), omo).kind, 'string');
+  assert.equal(w(piSettings, 'defaultThinkingLevel').kind, 'enum');
+  assert.equal(w(piModels, 'providers').kind, 'map');
+  const models = widgetFor(schemaAt(piModels, ['providers', 'ollama', 'models']), piModels);
+  assert.equal(models.kind, 'objectList');
+});
+
+test('mismatch warns but tolerates custom enum strings when allowed', () => {
+  assert.equal(mismatch({ kind: 'enum', options: ['a'], allowCustom: true }, 'custom:x'), null);
+  assert.ok(mismatch({ kind: 'enum', options: ['a'], allowCustom: false }, 'b'));
+  assert.ok(mismatch({ kind: 'number', integer: true, min: 1 }, 0));
+});
+
+test('lineDiff and secret detection', () => {
+  const d = lineDiff('a\nb\nc', 'a\nB\nc');
+  assert.deepEqual(d.map((x) => x.type + x.line), [' a', '-b', '+B', ' c']);
+  assert.ok(isSecretKey('apiKey'));
+  assert.ok(isSecretKey('ANTHROPIC_API_KEY', ['env', 'ANTHROPIC_API_KEY']));
+  assert.ok(!isSecretKey('model'));
+});

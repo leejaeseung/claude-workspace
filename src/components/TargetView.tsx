@@ -1,0 +1,376 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+import { api, BridgeError, type Target } from '../lib/api';
+import { CURATED } from '../lib/curated';
+import { getAt, isSecretKey, lineDiff, parseLoose, setAt, type Path } from '../lib/jsonc';
+import { resolve, schemaAt, type Schema } from '../lib/schema';
+import { loadSchema } from '../lib/schemas';
+import { Field, type FieldCtx } from './Field';
+
+type Tab = 'main' | 'all' | 'raw';
+
+interface Loaded {
+  base: string;
+  hash: string;
+  exists: boolean;
+}
+
+export function TargetView({ target, home, onSaved }: { target: Target; home: string; onSaved: () => void }) {
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [text, setText] = useState('');
+  const [schema, setSchema] = useState<Schema | null>(null);
+  const [tab, setTab] = useState<Tab>('main');
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [query, setQuery] = useState('');
+  const [backups, setBackups] = useState<string[] | null>(null);
+
+  const isMarkdown = target.kind === 'markdown';
+  const curated = target.schema ? CURATED[target.schema] : undefined;
+
+  const reload = useCallback(async () => {
+    setError(null);
+    try {
+      const r = await api.read(target.id);
+      const base = r.text ?? '';
+      setLoaded({ base, hash: r.hash, exists: r.text !== null });
+      setText(base);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }, [target.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoaded(null);
+    setNotice(null);
+    setBackups(null);
+    setTab(isMarkdown || !target.schema ? 'raw' : CURATED[target.schema!] ? 'main' : 'all');
+    api.read(target.id).then(
+      (r) => {
+        if (cancelled) return;
+        const base = r.text ?? '';
+        setLoaded({ base, hash: r.hash, exists: r.text !== null });
+        setText(base);
+        setError(null);
+      },
+      (e) => !cancelled && setError(e instanceof Error ? e.message : String(e)),
+    );
+    loadSchema(target.schema).then((s) => !cancelled && setSchema(s));
+    return () => {
+      cancelled = true;
+    };
+  }, [target.id, target.schema, isMarkdown]);
+
+  const parsed = useMemo(() => (isMarkdown ? { value: null, error: false } : parseLoose(text)), [text, isMarkdown]);
+  const dirty = loaded !== null && text !== loaded.base;
+
+  const onSet = useCallback(
+    (path: Path, value: unknown) => {
+      setText((t) => setAt(t, path, value));
+      setNotice(null);
+    },
+    [],
+  );
+
+  const ctx: FieldCtx | null = useMemo(
+    () => (schema ? { root: schema, schemaId: target.schema ?? '', readonly: target.readonly, onSet } : null),
+    [schema, target.schema, target.readonly, onSet],
+  );
+
+  const save = async () => {
+    if (!loaded) return;
+    setSaving(true);
+    try {
+      const r = await api.write(target.id, text, loaded.hash);
+      setLoaded({ base: text, hash: r.hash, exists: true });
+      setReviewing(false);
+      setBackups(null);
+      setNotice(r.backupPath ? '저장했습니다. 이전 내용은 백업해 두었습니다.' : '새 파일을 만들었습니다.');
+      if (target.tool === 'pi') setNotice((n) => `${n} 실행 중인 pi에서 /reload 하세요.`);
+      onSaved();
+    } catch (e) {
+      setReviewing(false);
+      setError(e instanceof BridgeError && e.code === 'conflict' ? `${e.message}` : e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const showBackups = async () => {
+    try {
+      setBackups(await api.backups(target.id));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const restore = async (name: string) => {
+    if (!loaded || !confirm(`${name} 백업으로 되돌릴까요? 지금 내용도 백업됩니다.`)) return;
+    try {
+      await api.restore(target.id, name, loaded.hash);
+      await reload();
+      setBackups(null);
+      setNotice('백업으로 되돌렸습니다.');
+      onSaved();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const shortPath = target.path.startsWith(home) ? `~${target.path.slice(home.length)}` : target.path;
+
+  return (
+    <div className="target">
+      <header className="target-head">
+        <div>
+          <h1>{target.label}</h1>
+          <div className="path">
+            <code>{shortPath}</code>
+            {!target.exists && !loaded?.exists ? <span className="badge">아직 없음 · 저장하면 만들어집니다</span> : null}
+            {target.readonly ? <span className="badge warn">읽기 전용</span> : null}
+          </div>
+        </div>
+        <div className="head-actions">
+          <button type="button" onClick={() => api.reveal(target.id)}>
+            Finder에서 보기
+          </button>
+          {!target.readonly ? (
+            <button type="button" onClick={showBackups}>
+              백업
+            </button>
+          ) : null}
+        </div>
+      </header>
+
+      {target.note ? <div className={`banner ${target.scope === 'legacy' || target.readonly ? 'warn' : ''}`}>{target.note}</div> : null}
+      {error ? (
+        <div className="banner error">
+          {error}{' '}
+          <button type="button" className="link" onClick={reload}>
+            다시 불러오기
+          </button>
+        </div>
+      ) : null}
+      {notice ? <div className="banner ok">{notice}</div> : null}
+
+      {backups ? (
+        <div className="backups">
+          <div className="row">
+            <strong>최근 백업 {backups.length}개</strong>
+            <button type="button" className="link" onClick={() => api.revealBackups()}>
+              백업 폴더 열기
+            </button>
+            <button type="button" className="link" onClick={() => setBackups(null)}>
+              닫기
+            </button>
+          </div>
+          {backups.length === 0 ? <div className="muted">아직 백업이 없습니다. 저장할 때마다 만들어집니다.</div> : null}
+          {backups.map((b) => (
+            <div key={b} className="list-row">
+              <code>{b}</code>
+              <button type="button" className="link" disabled={dirty} title={dirty ? '저장하지 않은 변경을 먼저 저장하거나 되돌리세요' : ''} onClick={() => restore(b)}>
+                이 백업으로 되돌리기
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {!isMarkdown && target.schema ? (
+        <nav className="tabs">
+          {curated ? (
+            <button type="button" className={tab === 'main' ? 'on' : ''} onClick={() => setTab('main')}>
+              주요 설정
+            </button>
+          ) : null}
+          <button type="button" className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all')}>
+            전체 설정
+          </button>
+          <button type="button" className={tab === 'raw' ? 'on' : ''} onClick={() => setTab('raw')}>
+            원본
+          </button>
+          {tab === 'all' ? <input className="input search" placeholder="키 이름·설명 검색" value={query} onChange={(e) => setQuery(e.target.value)} /> : null}
+        </nav>
+      ) : null}
+
+      <div className="target-body">
+        {!loaded ? (
+          <div className="muted">불러오는 중…</div>
+        ) : target.id === 'claude.user.state' ? (
+          <McpOverview value={parsed.value} />
+        ) : tab === 'raw' || isMarkdown || !target.schema ? (
+          <RawEditor text={text} setText={setText} readonly={target.readonly} markdown={isMarkdown} />
+        ) : parsed.error ? (
+          <div className="banner error">파일에 문법 오류가 있어 화면으로 편집할 수 없습니다. 원본 탭에서 고쳐 주세요.</div>
+        ) : !ctx ? (
+          <div className="muted">스키마 불러오는 중…</div>
+        ) : tab === 'main' && curated ? (
+          curated.map((g) => (
+            <section key={g.title} className="group">
+              <h2>{g.title}</h2>
+              {g.fields
+                .filter((fld) => schemaAt(ctx.root, fld.path) || getAt(parsed.value, fld.path) !== undefined)
+                .map((fld) => (
+                  <Field key={fld.path.join('.')} ctx={ctx} schema={schemaAt(ctx.root, fld.path)} path={fld.path} value={getAt(parsed.value, fld.path)} label={fld.label} hint={fld.hint} />
+                ))}
+            </section>
+          ))
+        ) : (
+          <AllSettings ctx={ctx} value={parsed.value} query={query} />
+        )}
+      </div>
+
+      {!target.readonly ? (
+        <footer className="savebar">
+          <span className="muted">{dirty ? '저장하지 않은 변경이 있습니다' : '변경 없음'}</span>
+          <button type="button" disabled={!dirty} onClick={() => loaded && setText(loaded.base)}>
+            되돌리기
+          </button>
+          <button type="button" className="primary" disabled={!dirty} onClick={() => setReviewing(true)}>
+            변경 확인 후 저장…
+          </button>
+        </footer>
+      ) : null}
+
+      {reviewing && loaded ? <DiffDialog before={loaded.base} after={text} saving={saving} onCancel={() => setReviewing(false)} onConfirm={save} /> : null}
+    </div>
+  );
+}
+
+function AllSettings({ ctx, value, query }: { ctx: FieldCtx; value: unknown; query: string }) {
+  const root = resolve(ctx.root, ctx.root);
+  const obj = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+  const props = Object.keys(root.properties ?? {}).filter((k) => k !== '$schema');
+  const q = query.trim().toLowerCase();
+  const match = (k: string) => {
+    if (!q) return true;
+    const n = resolve(root.properties[k], ctx.root);
+    const hay = `${k} ${n.description ?? ''} ${Object.keys(n.properties ?? {}).join(' ')}`.toLowerCase();
+    return hay.includes(q);
+  };
+  const setFirst = [...props.filter((k) => k in obj), ...props.filter((k) => !(k in obj))].filter(match);
+  const unknown = Object.keys(obj).filter((k) => !props.includes(k) && k !== '$schema' && (!q || k.toLowerCase().includes(q)));
+  return (
+    <>
+      {setFirst.length === 0 && unknown.length === 0 ? <div className="muted">검색 결과가 없습니다.</div> : null}
+      {setFirst.map((k) => (
+        <Field key={k} ctx={ctx} schema={root.properties[k]} path={[k]} value={obj[k]} />
+      ))}
+      {unknown.length ? (
+        <section className="group">
+          <h2>스키마에 없는 키</h2>
+          <div className="hint">이 앱이 아는 스키마보다 새 버전의 설정이거나 오타일 수 있습니다. 그대로 보존됩니다.</div>
+          {unknown.map((k) => (
+            <Field key={k} ctx={ctx} schema={undefined} path={[k]} value={obj[k]} />
+          ))}
+        </section>
+      ) : null}
+    </>
+  );
+}
+
+function RawEditor({ text, setText, readonly, markdown }: { text: string; setText: (t: string) => void; readonly: boolean; markdown: boolean }) {
+  return (
+    <textarea
+      className={`raw ${markdown ? 'markdown' : 'code'}`}
+      value={text}
+      readOnly={readonly}
+      spellCheck={markdown}
+      placeholder={markdown ? '# 에이전트에게 줄 지시사항을 마크다운으로 적으세요' : '{\n  \n}'}
+      onChange={(e) => setText(e.target.value)}
+      onKeyDown={(e) => {
+        // Tab inserts two spaces instead of leaving the editor.
+        if (e.key !== 'Tab' || readonly) return;
+        e.preventDefault();
+        const el = e.currentTarget;
+        const { selectionStart: s, selectionEnd: end } = el;
+        setText(`${text.slice(0, s)}  ${text.slice(end)}`);
+        requestAnimationFrame(() => el.setSelectionRange(s + 2, s + 2));
+      }}
+    />
+  );
+}
+
+function DiffDialog({ before, after, saving, onCancel, onConfirm }: { before: string; after: string; saving: boolean; onCancel: () => void; onConfirm: () => void }) {
+  const rows = useMemo(() => lineDiff(before, after), [before, after]);
+  // Show changed lines with 2 lines of context.
+  const keep = rows.map((r, i) => rows.slice(Math.max(0, i - 2), i + 3).some((x) => x.type !== ' '));
+  const added = rows.filter((r) => r.type === '+').length;
+  const removed = rows.filter((r) => r.type === '-').length;
+  return (
+    <div className="modal-back" onClick={onCancel}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <h2>
+          변경 확인 <span className="muted">+{added} −{removed}줄</span>
+        </h2>
+        <pre className="diff">
+          {rows.map((r, i) =>
+            keep[i] ? (
+              <div key={i} className={`d${r.type === '+' ? 'add' : r.type === '-' ? 'del' : ''}`}>
+                {r.type} {r.line}
+              </div>
+            ) : keep[i - 1] ? (
+              <div key={i} className="dgap">
+                ⋯
+              </div>
+            ) : null,
+          )}
+        </pre>
+        <div className="row end">
+          <button type="button" onClick={onCancel}>
+            취소
+          </button>
+          <button type="button" className="primary" disabled={saving} onClick={onConfirm}>
+            {saving ? '저장 중…' : '저장'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** ~/.claude.json is huge and owned by Claude Code: show only the MCP servers, values masked. */
+function McpOverview({ value }: { value: unknown }) {
+  const obj = (value ?? {}) as Record<string, unknown>;
+  const user = (obj.mcpServers ?? {}) as Record<string, Record<string, unknown>>;
+  const projects = (obj.projects ?? {}) as Record<string, { mcpServers?: Record<string, Record<string, unknown>> }>;
+  const perProject = Object.entries(projects).filter(([, p]) => p?.mcpServers && Object.keys(p.mcpServers).length);
+  const line = (name: string, s: Record<string, unknown>) => {
+    const how = s.url ? `${s.type ?? 'http'} ${s.url}` : [s.command, ...((s.args as string[]) ?? [])].filter(Boolean).join(' ');
+    const env = Object.keys((s.env as object) ?? {});
+    return (
+      <div key={name} className="list-row">
+        <strong>{name}</strong>
+        <code>{how}</code>
+        {env.length ? <span className="muted">env: {env.map((k) => (isSecretKey(k, ['env', k]) ? `${k}=••••` : k)).join(', ')}</span> : null}
+      </div>
+    );
+  };
+  return (
+    <>
+      <section className="group">
+        <h2>사용자 MCP 서버 (모든 프로젝트)</h2>
+        {Object.keys(user).length ? Object.entries(user).map(([n, s]) => line(n, s)) : <div className="muted">없음</div>}
+      </section>
+      <section className="group">
+        <h2>프로젝트별 로컬 MCP 서버</h2>
+        {perProject.length ? (
+          perProject.map(([dir, p]) => (
+            <div key={dir} className="card">
+              <div className="card-head">
+                <code>{dir}</code>
+              </div>
+              {Object.entries(p.mcpServers!).map(([n, s]) => line(n, s))}
+            </div>
+          ))
+        ) : (
+          <div className="muted">없음</div>
+        )}
+      </section>
+      <div className="hint">추가: claude mcp add &lt;이름&gt; -- &lt;명령&gt; · 삭제: claude mcp remove &lt;이름&gt; (터미널)</div>
+    </>
+  );
+}
