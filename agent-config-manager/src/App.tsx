@@ -1,0 +1,116 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+import { TargetView } from './components/TargetView';
+import { api, type Target, type TargetList, type ToolId } from './lib/api';
+
+const TOOLS: { id: ToolId; name: string; sub: string }[] = [
+  { id: 'claude', name: 'Claude Code', sub: 'claude' },
+  { id: 'pi', name: 'pi', sub: 'pi coding agent' },
+  { id: 'omo', name: 'oh-my-openagent', sub: 'omo' },
+];
+
+const SCOPE_LABEL: Record<Target['scope'], string> = { user: '사용자', project: '프로젝트', managed: '관리형', legacy: '구버전' };
+
+const base = (p: string) => p.split('/').filter(Boolean).pop() ?? p;
+
+export default function App() {
+  const [list, setList] = useState<TargetList | null>(null);
+  const [selected, setSelected] = useState<string>('claude.user.settings');
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      setList(await api.listTargets());
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.listTargets().then(
+      (l) => !cancelled && setList(l),
+      (e) => !cancelled && setError(e instanceof Error ? e.message : String(e)),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const target = useMemo(() => list?.targets.find((t) => t.id === selected) ?? list?.targets[0], [list, selected]);
+
+  const chooseProject = async (index: number | null | 'pick') => {
+    try {
+      if (index === 'pick') await api.pickProject();
+      else await api.selectProject(index);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  return (
+    <div className="app">
+      <aside className="sidebar">
+        <div className="drag" />
+        <div className="project">
+          <div className="side-title">프로젝트</div>
+          <select
+            className="input"
+            value={list?.project ? String(list.recentProjects.indexOf(list.project)) : 'none'}
+            onChange={(e) => {
+              const v = e.target.value;
+              chooseProject(v === 'none' ? null : v === 'pick' ? 'pick' : Number(v));
+            }}>
+            <option value="none">(선택 안 함 · 사용자 설정만)</option>
+            {list?.recentProjects.map((p, i) => (
+              <option key={p} value={String(i)} title={p}>
+                {base(p)}
+              </option>
+            ))}
+            <option value="pick">폴더 선택…</option>
+          </select>
+          {list?.project ? (
+            <div className="muted small" title={list.project}>
+              {list.project.replace(list.home, '~')}
+            </div>
+          ) : null}
+        </div>
+
+        {TOOLS.map((tool) => {
+          const items = list?.targets.filter((t) => t.tool === tool.id) ?? [];
+          const anyExists = items.some((t) => t.exists);
+          return (
+            <div key={tool.id} className="tool">
+              <div className="side-title">
+                {tool.name}
+                {!anyExists ? <span className="muted small"> · 설정 파일 없음</span> : null}
+              </div>
+              {(['user', 'project', 'managed', 'legacy'] as const).map((scope) => {
+                const ts = items.filter((t) => t.scope === scope && (scope === 'user' || scope === 'project' || t.exists));
+                if (!ts.length) return null;
+                return (
+                  <div key={scope}>
+                    <div className="scope">{SCOPE_LABEL[scope]}</div>
+                    {ts.map((t) => (
+                      <button key={t.id} type="button" className={`nav ${target?.id === t.id ? 'on' : ''} ${t.exists ? '' : 'missing'}`} onClick={() => setSelected(t.id)} title={t.path}>
+                        <span>{t.label}</span>
+                        {t.readonly ? <span className="small">🔒</span> : !t.exists ? <span className="small muted">없음</span> : null}
+                      </button>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </aside>
+
+      <main className="main">
+        {error ? <div className="banner error">{error}</div> : null}
+        {target && list ? <TargetView key={`${target.id}:${target.path}`} target={target} home={list.home} onSaved={refresh} /> : <div className="muted pad">불러오는 중…</div>}
+      </main>
+    </div>
+  );
+}

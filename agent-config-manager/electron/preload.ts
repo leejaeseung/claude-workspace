@@ -1,0 +1,16 @@
+// The only bridge between the page and the file system: named calls, target ids, no paths.
+import { contextBridge, ipcRenderer } from 'electron';
+
+const call = (channel: string, ...args: unknown[]) => ipcRenderer.invoke(channel, ...args);
+
+contextBridge.exposeInMainWorld('acm', {
+  listTargets: () => call('targets:list'),
+  read: (id: string) => call('target:read', id),
+  write: (id: string, text: string, expectedHash: string) => call('target:write', id, text, expectedHash),
+  backups: (id: string) => call('target:backups', id),
+  restore: (id: string, name: string, expectedHash: string) => call('target:restore', id, name, expectedHash),
+  reveal: (id: string) => call('target:reveal', id),
+  revealBackups: () => call('backups:reveal'),
+  pickProject: () => call('project:pick'),
+  selectProject: (index: number | null) => call('project:select', index),
+});
