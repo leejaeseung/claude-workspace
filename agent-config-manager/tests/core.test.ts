@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+import { hashOf, listBackups, readTarget, restoreBackup, syntaxError, WriteError, writeTarget } from '../electron/core/fileops.ts';
+import { findTarget, resolveTargets } from '../electron/core/registry.ts';
+
+async function sandbox(fn: (home: string, backups: string) => Promise<void>) {
+  const dir = await mkdtemp(join(tmpdir(), 'acm-'));
+  try {
+    await mkdir(join(dir, 'home'));
+    await fn(join(dir, 'home'), join(dir, 'backups'));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+test('registry: project targets only appear with a project, omo falls back to omo.json', async () => {
+  await sandbox(async (home) => {
+    const userOnly = resolveTargets({ home, project: null });
+    assert.ok(userOnly.every((t) => t.scope !== 'project'));
+    assert.ok(userOnly.some((t) => t.id === 'claude.user.settings' && !t.exists && t.path === join(home, '.claude', 'settings.json')));
+
+    await mkdir(join(home, '.omo'));
+    await writeFile(join(home, '.omo', 'omo.json'), '{}');
+    const omo = findTarget({ home, project: null }, 'omo.user.config')!;
+    assert.equal(omo.path, join(home, '.omo', 'omo.json'));
+    assert.equal(omo.exists, true);
+
+    const withProject = resolveTargets({ home, project: '/work/app' });
+    assert.equal(findTarget({ home, project: '/work/app' }, 'claude.project.local')!.path, '/work/app/.claude/settings.local.json');
+    assert.ok(withProject.some((t) => t.id === 'pi.project.settings'));
+  });
+});
+
+test('registry: legacy omo files are detected and read-only', async () => {
+  await sandbox(async (home) => {
+    await mkdir(join(home, '.config', 'opencode'), { recursive: true });
+    await writeFile(join(home, '.config', 'opencode', 'oh-my-opencode.json'), '{}');
+    const legacy = resolveTargets({ home, project: null }).filter((t) => t.scope === 'legacy');
+    assert.equal(legacy.length, 1);
+    assert.equal(legacy[0].readonly, true);
+    assert.match(legacy[0].note!, /읽지 않으니/);
+  });
+});
+
+test('write: creates a missing file, backs up before overwriting, refuses conflicts', async () => {
+  await sandbox(async (home, backups) => {
+    const t = findTarget({ home, project: null }, 'claude.user.settings')!;
+    const first = await readTarget(t);
+    assert.equal(first.text, null);
+
+    const w1 = await writeTarget(t, '{\n  "model": "opus"\n}\n', first.hash, backups);
+    assert.equal(w1.backupPath, null);
+    assert.equal(await readFile(t.path, 'utf8'), '{\n  "model": "opus"\n}\n');
+
+    const w2 = await writeTarget({ ...t, exists: true }, '{\n  "model": "sonnet"\n}\n', w1.hash, backups);
+    assert.ok(w2.backupPath);
+    assert.equal(await readFile(w2.backupPath!, 'utf8'), '{\n  "model": "opus"\n}\n');
+
+    // The agent rewrote the file after we loaded it: refuse.
+    await writeFile(t.path, '{"model":"haiku"}');
+    await assert.rejects(writeTarget(t, '{}', w2.hash, backups), (e: WriteError) => e.code === 'conflict');
+    assert.equal(await readFile(t.path, 'utf8'), '{"model":"haiku"}');
+
+    // Restore the backup through the same safe path.
+    const [name] = await listBackups(t, backups);
+    await restoreBackup(t, name, hashOf('{"model":"haiku"}'), backups);
+    assert.equal(await readFile(t.path, 'utf8'), '{\n  "model": "opus"\n}\n');
+    await assert.rejects(restoreBackup(t, '../../etc/passwd', 'x', backups));
+    assert.deepEqual((await readdir(join(home, '.claude'))).filter((f) => f.endsWith('.tmp')), []);
+  });
+});
+
+test('write: refuses broken JSON and read-only targets', async () => {
+  await sandbox(async (home, backups) => {
+    const t = findTarget({ home, project: null }, 'claude.user.settings')!;
+    await assert.rejects(writeTarget(t, '{"model": "opus",,}', hashOf(null), backups), (e: WriteError) => e.code === 'syntax');
+    const ro = findTarget({ home, project: null }, 'claude.user.state')!;
+    await assert.rejects(writeTarget(ro, '{}', hashOf(null), backups), (e: WriteError) => e.code === 'readonly');
+  });
+});
+
+test('syntaxError: comments allowed only in JSONC, line number reported', () => {
+  assert.equal(syntaxError('{\n // c\n "a": 1,\n}', 'jsonc'), null);
+  assert.match(syntaxError('{\n // c\n "a": 1\n}', 'json')!, /2번째 줄/);
+  assert.equal(syntaxError('# anything', 'markdown'), null);
+});
