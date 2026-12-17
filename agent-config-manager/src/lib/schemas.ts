@@ -40,7 +40,9 @@ export function loadSchema(id: SchemaId): Promise<Schema | null> {
           ? import('../../schemas/pi-settings.schema.json')
           : id === 'pi-models'
             ? import('../../schemas/pi-models.schema.json')
-            : import('../../schemas/omo.schema.json');
+            : id === 'omoc'
+              ? import('../../schemas/oh-my-opencode.schema.json')
+              : import('../../schemas/omo.schema.json');
     cache.set(
       id,
       p.then((m) => (m as { default: Schema }).default),

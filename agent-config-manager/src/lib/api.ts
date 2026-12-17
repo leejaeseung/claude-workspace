@@ -1,8 +1,8 @@
 // Typed wrapper over the preload bridge (window.acm).
-export type ToolId = 'claude' | 'pi' | 'omo';
+export type ToolId = 'claude' | 'pi' | 'omo' | 'omoc';
 export type Scope = 'user' | 'project' | 'managed' | 'legacy';
 export type Kind = 'json' | 'jsonc' | 'markdown';
-export type SchemaId = 'claude-settings' | 'pi-settings' | 'pi-models' | 'omo' | 'mcp' | null;
+export type SchemaId = 'claude-settings' | 'pi-settings' | 'pi-models' | 'omo' | 'omoc' | 'mcp' | null;
 
 export interface Target {
   id: string;

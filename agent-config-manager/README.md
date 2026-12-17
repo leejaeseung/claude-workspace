@@ -1,8 +1,13 @@
 # Agent Config Manager
 
-Claude Code, pi, oh-my-openagent의 설정 파일을 macOS 앱 화면에서 보고 고치는 도구입니다. 기획: [docs/SPEC.md](docs/SPEC.md)
+oh-my-opencode(OpenCode 플러그인), oh-my-openagent, Claude Code, pi의 설정 파일을 macOS 앱 화면에서 보고 고치는 도구입니다. 기획: [docs/SPEC.md](docs/SPEC.md)
 
-- **주요 설정**: 도구마다 자주 바꾸는 항목(모델, 권한, 환경 변수, 에이전트별 모델 등)을 한국어 이름으로 모았습니다
+- **oh-my-opencode**
+  - `~/.config/opencode/oh-my-opencode.json[c]`를 바로 편집합니다(주석 보존). 프로젝트의 `.opencode/` 파일도 편집합니다
+  - 에이전트·카테고리를 표로 보여 줍니다: 한 줄에 하나씩 모델·추론·온도·켜기/끄기를 고치고, `자세히`로 나머지 항목을 엽니다
+  - 끌 훅·MCP·에이전트·스킬을 체크박스로 고릅니다. 훅처럼 긴 목록은 꺼진 것만 보이고 필요할 때 펼쳐 검색합니다
+  - **5.x로 옮기기**: oh-my-openagent의 `~/.omo/omo.jsonc` `[opencode]` 블록으로 옮깁니다. 옮길 것·이미 있어 그대로 두는 것·옮기지 않는 것을 미리 보여 준 뒤 저장합니다. 업스트림 규칙을 따르고, 원래 파일은 건드리지 않습니다 ([기획서 4.1절](docs/SPEC.md))
+- **주요 설정**: 도구마다 자주 바꾸는 항목(모델, 권한, 환경 변수, 에이전트별 모델 등)을 한국어 이름으로 모았습니다. 값이 있는 설정은 파란 줄과 "설정됨"으로 표시하고, 영어 스키마 설명은 `?`를 눌러야 펼칩니다
 - **전체 설정**: 각 도구의 공식 JSON 스키마로 모든 키의 입력 화면을 자동으로 만들고, 검색할 수 있습니다
 - **원본**: JSON/JSONC 원문, CLAUDE.md·AGENTS.md를 직접 편집합니다
 - **추가·변경·삭제**
@@ -48,13 +53,15 @@ npm test               # 단위·렌더링 테스트
 electron/
   main.ts            창, IPC (파일 ID로만 읽고 씀, 프로젝트 폴더는 네이티브 대화상자로만 선택)
   preload.ts         window.acm 브리지
-  core/registry.ts   지원 파일 목록과 경로 결정 (사용자·프로젝트·관리형·구버전)
+  core/registry.ts   지원 파일 목록과 경로 결정 (사용자·프로젝트·관리형·구버전, XDG_CONFIG_HOME)
   core/fileops.ts    읽기, 충돌 감지, 백업(파일당 30개), 문법 검사, 원자적 쓰기, 백업 복원
 src/
   lib/schema.ts      JSON Schema → 입력 위젯 결정 ($ref, anyOf, enum, map, 객체 목록)
   lib/jsonc.ts       jsonc-parser로 바꾼 키만 수정, 줄 단위 비교, 비밀값 판별
   lib/curated.ts     "주요 설정" 탭 항목과 한국어 이름
-  components/        Field(재귀 입력), TargetView(탭·저장·백업)
+  lib/omoc.ts        oh-my-opencode 에이전트·카테고리 역할, 훅·MCP·스킬 이름, 키 한국어 이름
+  lib/migrate.ts     oh-my-opencode → omo.jsonc 옮기기 (업스트림 규칙, 덮어쓰지 않음)
+  components/        Field(재귀 입력), AgentTable(에이전트 표), MigrateDialog, TargetView(탭·저장·백업)
 schemas/             각 도구의 공식 스키마 사본 (2026-12-15 받음)
 ```
 
@@ -65,6 +72,8 @@ schemas/             각 도구의 공식 스키마 사본 (2026-12-15 받음)
 ```bash
 curl -L -o schemas/claude-settings.schema.json https://json.schemastore.org/claude-code-settings.json
 curl -L -o schemas/omo.schema.json https://raw.githubusercontent.com/code-yeongyu/oh-my-openagent/dev/assets/omo.schema.json
+# oh-my-opencode는 마지막 4.x 릴리스(v4.19.4) 스키마를 씁니다
+curl -L -o schemas/oh-my-opencode.schema.json https://raw.githubusercontent.com/code-yeongyu/oh-my-openagent/v4.19.4/assets/oh-my-opencode.schema.json
 curl -L -o schemas/pi-settings.schema.json https://pi.dev/schemas/settings.schema.json
 curl -L -o schemas/pi-models.schema.json https://pi.dev/schemas/models.schema.json
 ```
@@ -72,6 +81,7 @@ curl -L -o schemas/pi-models.schema.json https://pi.dev/schemas/models.schema.js
 ## 알려진 제한
 
 - `~/.claude.json`은 Claude Code가 계속 다시 쓰는 파일이라 읽기만 합니다. MCP 서버 목록만 보여 줍니다.
+- oh-my-opencode의 훅·스킬 이름 목록은 v4.19.4, omo.jsonc는 2026-12 업스트림 dev 기준입니다. 목록에 없는 이름도 그대로 보이고 지울 수 있습니다.
 - pi의 `auth.json`은 형식이 공개되지 않았고 인증 정보가 들어 있어 다루지 않습니다.
 - `PI_CODING_AGENT_DIR`처럼 셸에서 설정 위치를 바꾼 경우는 따르지 않습니다. Finder에서 실행한 앱은 셸 환경 변수를 받지 못하기 때문입니다.
 - 사용자와 프로젝트 설정을 합친 "실제 적용값" 보기는 다음 버전 후보입니다(SPEC 8절).
