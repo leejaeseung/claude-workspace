@@ -1,6 +1,7 @@
 // Korean names for oh-my-opencode / oh-my-openagent settings, and the built-in names the plugin knows.
-// Name lists come from upstream's zod schemas (packages/omo-opencode/src/config/schema/*.ts); a value
-// that is not listed (older or newer plugin) still shows and can be removed.
+// Name lists come from upstream's zod schemas (packages/omo-opencode/src/config/schema/*.ts): the last
+// 4.x release (v4.19.4) for oh-my-opencode files, the dev branch (5.x) for omo.jsonc. A value that is
+// not listed (older or newer plugin) still shows and can be removed.
 
 /** Built-in agents with what each one does. */
 export const AGENTS: Record<string, string> = {
@@ -40,6 +41,7 @@ export const CATEGORIES: Record<string, string> = {
   writing: '문서·글쓰기',
 };
 
+/** 5.x (dev) hooks. */
 export const HOOKS = [
   'todo-continuation-enforcer',
   'session-notification',
@@ -100,6 +102,66 @@ export const HOOKS = [
   'native-edition-nudge',
 ];
 
+/** oh-my-opencode v4.19.4 hooks. */
+export const HOOKS_V4 = [
+  'todo-continuation-enforcer',
+  'session-notification',
+  'comment-checker',
+  'tool-output-truncator',
+  'question-label-truncator',
+  'directory-agents-injector',
+  'directory-readme-injector',
+  'empty-task-response-detector',
+  'think-mode',
+  'model-fallback',
+  'anthropic-context-window-limit-recovery',
+  'preemptive-compaction',
+  'rules-injector',
+  'background-notification',
+  'auto-update-checker',
+  'codegraph-bootstrap',
+  'ast-grep-sg-provision',
+  'startup-toast',
+  'keyword-detector',
+  'agent-usage-reminder',
+  'non-interactive-env',
+  'interactive-bash-session',
+  'tool-pair-validator',
+  'monitor-status-injector',
+  'goal',
+  'category-skill-reminder',
+  'compaction-context-injector',
+  'compaction-todo-preserver',
+  'claude-code-hooks',
+  'auto-slash-command',
+  'edit-error-recovery',
+  'json-error-recovery',
+  'delegate-task-retry',
+  'prometheus-md-only',
+  'sisyphus-junior-notepad',
+  'team-tool-gating',
+  'no-sisyphus-gpt',
+  'no-hephaestus-non-gpt',
+  'hephaestus-agents-md-injector',
+  'start-work',
+  'atlas',
+  'unstable-agent-babysitter',
+  'task-resume-info',
+  'stop-continuation-guard',
+  'tasks-todowrite-disabler',
+  'runtime-fallback',
+  'write-existing-file-guard',
+  'notepad-write-guard',
+  'bash-file-read-guard',
+  'hashline-read-enhancer',
+  'read-image-resizer',
+  'todo-description-override',
+  'webfetch-redirect-guard',
+  'fsync-skip-warning',
+  'plan-format-validator',
+  'legacy-plugin-toast',
+];
+
 export const MCPS = ['websearch', 'context7', 'grep_app', 'lsp'];
 
 export const SKILLS = [
@@ -119,12 +181,29 @@ export const SKILLS = [
   'team-mode',
 ];
 
-/** Checkbox lists for `disabled_*` settings whose schema gives no enum. Checked = turned off. */
-export const OFF_LISTS: Record<string, string[]> = {
-  disabled_hooks: HOOKS,
-  disabled_mcps: MCPS,
-  disabled_agents: Object.keys(AGENTS).filter((a) => !['build', 'plan', 'OpenCode-Builder'].includes(a)),
-  disabled_skills: SKILLS,
+/** oh-my-opencode v4.19.4 skills. */
+export const SKILLS_V4 = [
+  'playwright',
+  'agent-browser',
+  'dev-browser',
+  'frontend',
+  'git-master',
+  'review-work',
+  'remove-ai-slops',
+  'init-deep',
+  'debugging',
+  'security-research',
+  'security-review',
+  'visual-qa',
+  'team-mode',
+];
+
+const BUILTIN_AGENTS = Object.keys(AGENTS).filter((a) => !['build', 'plan', 'OpenCode-Builder'].includes(a));
+
+/** Checkbox lists for `disabled_*` settings whose schema gives no enum, per file type. Checked = turned off. */
+export const OFF_LISTS: Record<'omo' | 'omoc', Record<string, string[]>> = {
+  omoc: { disabled_hooks: HOOKS_V4, disabled_mcps: MCPS, disabled_agents: BUILTIN_AGENTS, disabled_skills: SKILLS_V4 },
+  omo: { disabled_hooks: HOOKS, disabled_mcps: MCPS, disabled_agents: BUILTIN_AGENTS, disabled_skills: SKILLS },
 };
 
 /** Korean labels for the plugin's top-level keys (also inside omo.jsonc's "[opencode]" block). */

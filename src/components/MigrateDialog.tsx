@@ -145,6 +145,7 @@ export function MigrateDialog({ source, dest, home, onClose, onDone }: Props) {
                 <strong>옮긴 뒤에 할 일</strong>
                 <ul>
                   <li>이 앱은 원래 파일을 지우거나 옮기지 않습니다. 4.x 플러그인은 계속 원래 파일을 읽습니다.</li>
+                  <li>옮긴 뒤 원래 파일을 고쳐도 omo.jsonc에는 반영되지 않습니다. 다시 옮기면 새 키만 더하고, 이미 있는 값은 그대로 둡니다.</li>
                   <li>
                     5.x로 바꾸려면 터미널에서 <code>bunx oh-my-openagent install</code>을 실행하세요. <code>opencode.json</code>의 <code>plugin</code>에 <code>"oh-my-openagent"</code>가 등록됩니다.
                   </li>

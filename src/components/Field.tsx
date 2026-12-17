@@ -205,7 +205,7 @@ function Editor({ ctx, w, schema, path, value, set, depth }: EditorProps) {
     case 'enum':
       return <EnumInput w={w} value={value} set={set} readonly={ro} />;
     case 'list': {
-      const off = (ctx.schemaId === 'omo' || ctx.schemaId === 'omoc') && !w.options?.length ? OFF_LISTS[String(keyOf(path))] : undefined;
+      const off = (ctx.schemaId === 'omo' || ctx.schemaId === 'omoc') && !w.options?.length ? OFF_LISTS[ctx.schemaId][String(keyOf(path))] : undefined;
       return <ListInput options={w.options ?? off} offList={String(keyOf(path)).startsWith('disabled_')} value={value} set={set} readonly={ro} ruleBuilder={isPermissionList(ctx.schemaId, path)} />;
     }
     case 'map':

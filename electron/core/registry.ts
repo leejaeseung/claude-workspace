@@ -29,6 +29,10 @@ export interface Env {
   project: string | null;
   /** $XDG_CONFIG_HOME, when set (OpenCode looks there instead of ~/.config). */
   xdgConfig?: string | null;
+  /** $OPENCODE_CONFIG_DIR, when set: OpenCode's config folder, ahead of every other. */
+  opencodeConfigDir?: string | null;
+  /** Defaults to this machine's platform. */
+  platform?: NodeJS.Platform;
 }
 
 export interface Target extends Omit<TargetDef, 'candidates'> {
@@ -36,8 +40,20 @@ export interface Target extends Omit<TargetDef, 'candidates'> {
   exists: boolean;
 }
 
+const configBase = (env: Env) => env.xdgConfig || join(env.home, '.config');
+
 /** OpenCode's config folder: $XDG_CONFIG_HOME/opencode, else ~/.config/opencode. */
-export const opencodeDir = (env: Env) => join(env.xdgConfig || join(env.home, '.config'), 'opencode');
+export const opencodeDir = (env: Env) => join(configBase(env), 'opencode');
+
+// OpenCode desktop app (Tauri) folders, which upstream also searches.
+const TAURI_IDS = ['ai.opencode.desktop', 'ai.opencode.desktop.dev'];
+
+/** Folders the OpenCode plugin reads its user config from, highest precedence first (upstream configRoots). */
+export function opencodeRoots(env: Env): string[] {
+  const tauriBase = (env.platform ?? process.platform) === 'darwin' ? join(env.home, 'Library', 'Application Support') : configBase(env);
+  const roots = [...(env.opencodeConfigDir ? [env.opencodeConfigDir] : []), opencodeDir(env), ...TAURI_IDS.map((id) => join(tauriBase, id))];
+  return [...new Set(roots)];
+}
 
 // The OpenCode plugin (oh-my-opencode, renamed oh-my-openagent in late 4.x) reads the first of these,
 // in upstream's discovery order.
@@ -211,8 +227,8 @@ export const TARGETS: TargetDef[] = [
     schema: 'omoc',
     readonly: false,
     note: 'OpenCode 플러그인 oh-my-opencode(4.x)가 읽는 설정입니다. 저장한 뒤 OpenCode를 다시 시작하면 적용됩니다. 주석은 그대로 보존됩니다.',
-    candidates: (e) => omocCandidates(opencodeDir(e)),
-    createAt: (e) => omocNew(opencodeDir(e)),
+    candidates: (e) => opencodeRoots(e).flatMap(omocCandidates),
+    createAt: (e) => omocNew(e.opencodeConfigDir || opencodeDir(e)),
   },
   {
     id: 'omoc.project.config',

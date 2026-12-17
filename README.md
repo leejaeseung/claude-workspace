@@ -72,7 +72,8 @@ schemas/             각 도구의 공식 스키마 사본 (2026-12-15 받음)
 ```bash
 curl -L -o schemas/claude-settings.schema.json https://json.schemastore.org/claude-code-settings.json
 curl -L -o schemas/omo.schema.json https://raw.githubusercontent.com/code-yeongyu/oh-my-openagent/dev/assets/omo.schema.json
-curl -L -o schemas/oh-my-opencode.schema.json https://raw.githubusercontent.com/code-yeongyu/oh-my-openagent/dev/assets/oh-my-opencode.schema.json
+# oh-my-opencode는 마지막 4.x 릴리스(v4.19.4) 스키마를 씁니다
+curl -L -o schemas/oh-my-opencode.schema.json https://raw.githubusercontent.com/code-yeongyu/oh-my-openagent/v4.19.4/assets/oh-my-opencode.schema.json
 curl -L -o schemas/pi-settings.schema.json https://pi.dev/schemas/settings.schema.json
 curl -L -o schemas/pi-models.schema.json https://pi.dev/schemas/models.schema.json
 ```
@@ -80,7 +81,7 @@ curl -L -o schemas/pi-models.schema.json https://pi.dev/schemas/models.schema.js
 ## 알려진 제한
 
 - `~/.claude.json`은 Claude Code가 계속 다시 쓰는 파일이라 읽기만 합니다. MCP 서버 목록만 보여 줍니다.
-- oh-my-opencode의 훅·스킬 이름 목록은 2026-12 업스트림 기준입니다. 목록에 없는 이름도 그대로 보이고 지울 수 있습니다.
+- oh-my-opencode의 훅·스킬 이름 목록은 v4.19.4, omo.jsonc는 2026-12 업스트림 dev 기준입니다. 목록에 없는 이름도 그대로 보이고 지울 수 있습니다.
 - pi의 `auth.json`은 형식이 공개되지 않았고 인증 정보가 들어 있어 다루지 않습니다.
 - `PI_CODING_AGENT_DIR`처럼 셸에서 설정 위치를 바꾼 경우는 따르지 않습니다. Finder에서 실행한 앱은 셸 환경 변수를 받지 못하기 때문입니다.
 - 사용자와 프로젝트 설정을 합친 "실제 적용값" 보기는 다음 버전 후보입니다(SPEC 8절).

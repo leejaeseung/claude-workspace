@@ -54,7 +54,7 @@ AI 코딩 에이전트(oh-my-opencode, oh-my-openagent, Claude Code, pi)의 설�
 | | 사용자 | `~/.pi/agent/AGENTS.md` | 문서 편집 |
 | | 사용자 | `~/.pi/agent/auth.json` | **다루지 않음**: 형식이 공개되지 않았고 인증 정보가 들어 있습니다 |
 | | 프로젝트 | `.pi/settings.json`, `AGENTS.md` | 편집 |
-| oh-my-opencode (4.x) | 사용자 | `$XDG_CONFIG_HOME/opencode/`(없으면 `~/.config/opencode/`)의 `oh-my-openagent.jsonc` → `.json` → `oh-my-opencode.jsonc` → `.json` 중 처음 있는 파일. 새로 만들면 `oh-my-opencode.json` | 편집, 주석 보존 (스키마: oh-my-opencode.schema.json) |
+| oh-my-opencode (4.x) | 사용자 | `$OPENCODE_CONFIG_DIR`, `$XDG_CONFIG_HOME/opencode/`(없으면 `~/.config/opencode/`), OpenCode 데스크톱 앱 폴더(macOS: `~/Library/Application Support/ai.opencode.desktop[.dev]`) 순서로, 각 폴더의 `oh-my-openagent.jsonc` → `.json` → `oh-my-opencode.jsonc` → `.json` 중 처음 있는 파일. 새로 만들면 `oh-my-opencode.json` | 편집, 주석 보존 (스키마: 마지막 4.x인 v4.19.4의 oh-my-opencode.schema.json. 4.x는 모르는 키가 있으면 파일을 거부할 수 있어 5.x 스키마를 쓰지 않습니다) |
 | | 프로젝트 | `.opencode/` 안의 같은 이름 | 편집 |
 | oh-my-openagent (5.x) | 사용자 | `~/.omo/omo.jsonc`, 없고 `omo.json`만 있으면 그 파일 | 편집, 주석 보존 (스키마: omo.schema.json) |
 | | 프로젝트 | `.omo/omo.jsonc` | 편집 |

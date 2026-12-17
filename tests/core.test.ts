@@ -55,6 +55,17 @@ test('registry: oh-my-opencode files are editable targets in upstream discovery 
     t = findTarget({ home, project: null, xdgConfig: '/xdg' }, 'omoc.user.config')!;
     assert.equal(t.path, '/xdg/opencode/oh-my-opencode.json');
 
+    // $OPENCODE_CONFIG_DIR comes first; the macOS desktop app folder is searched too.
+    t = findTarget({ home, project: null, opencodeConfigDir: '/custom' }, 'omoc.user.config')!;
+    assert.equal(t.path, join(oc, 'oh-my-opencode.jsonc')); // nothing in /custom: the existing file wins
+    const desk = join(home, 'Library', 'Application Support', 'ai.opencode.desktop');
+    await mkdir(desk, { recursive: true });
+    await writeFile(join(desk, 'oh-my-opencode.json'), '{}');
+    await rm(join(oc, 'oh-my-opencode.json'));
+    await rm(join(oc, 'oh-my-opencode.jsonc'));
+    t = findTarget({ home, project: null, platform: 'darwin' }, 'omoc.user.config')!;
+    assert.equal(t.path, join(desk, 'oh-my-opencode.json'));
+
     assert.equal(findTarget({ home, project: '/work/app' }, 'omoc.project.config')!.path, '/work/app/.opencode/oh-my-opencode.json');
     assert.equal(resolveTargets({ home, project: null }).filter((x) => x.scope === 'legacy').length, 0);
   });
