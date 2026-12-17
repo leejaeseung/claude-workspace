@@ -86,22 +86,69 @@ export const CURATED: Partial<Record<Exclude<SchemaId, null>, CuratedGroup[]>> =
     },
   ],
   'pi-models': [{ title: '프로바이더', fields: [f('providers', '프로바이더별 설정', '키는 프로바이더 ID. 기본 제공 ID를 쓰면 그 프로바이더를 덮어씁니다')] }],
-  omo: [
+  omoc: [
+    { title: '에이전트', fields: [f('agents', '에이전트별 모델', '바꾼 에이전트만 파일에 들어갑니다. 비워 두면 플러그인 기본 모델을 씁니다')] },
+    { title: '카테고리', fields: [f('categories', '카테고리별 모델', '작업을 위임할 때 카테고리마다 쓸 모델')] },
     {
-      title: '에이전트·카테고리',
+      title: '끄기',
       fields: [
-        f('agents', '에이전트별 설정', '모델, 추론 강도, 프롬프트 추가 등'),
-        f('categories', '카테고리별 모델', '작업 종류마다 쓸 모델과 대체 순서'),
-        f('model_profile', '모델 프로필'),
+        f('disabled_agents', '끈 에이전트'),
+        f('disabled_hooks', '끈 훅'),
+        f('disabled_mcps', '끈 내장 MCP'),
+        f('disabled_commands', '끈 명령'),
+        f('disabled_skills', '끈 스킬'),
       ],
     },
     {
-      title: '끄기',
-      fields: [f('disabled_skills', '끌 스킬'), f('[opencode].disabled_hooks', '끌 훅 (OpenCode)'), f('[opencode].disabled_mcps', '끌 MCP (OpenCode)'), f('[opencode].disabled_commands', '끌 명령 (OpenCode)')],
+      title: '동작',
+      fields: [
+        f('claude_code', 'Claude Code 호환', 'Claude Code의 MCP·명령·스킬·에이전트·훅을 불러올지'),
+        f('sisyphus_agent', 'Sisyphus 에이전트'),
+        f('background_task', '백그라운드 작업', '동시에 돌릴 작업 수 등'),
+        f('model_fallback', '모델 대체 사용'),
+        f('runtime_fallback', '실행 중 모델 대체'),
+        f('comment_checker', '주석 검사'),
+        f('notification', '알림'),
+        f('tmux', 'tmux 연동'),
+        f('git_master', 'Git 커밋 규칙'),
+        f('auto_update', '자동 업데이트'),
+        f('telemetry', '사용 통계 보내기'),
+        f('experimental', '실험 기능'),
+      ],
+    },
+  ],
+  omo: [
+    { title: 'OpenCode 플러그인 · 에이전트', fields: [f('[opencode].agents', '에이전트별 모델 (OpenCode)', 'oh-my-opencode에서 쓰던 agents가 여기로 옵니다')] },
+    { title: 'OpenCode 플러그인 · 카테고리', fields: [f('[opencode].categories', '카테고리별 모델 (OpenCode)')] },
+    {
+      title: 'OpenCode 플러그인 · 끄기',
+      fields: [
+        f('[opencode].disabled_agents', '끈 에이전트'),
+        f('[opencode].disabled_hooks', '끈 훅'),
+        f('[opencode].disabled_mcps', '끈 내장 MCP'),
+        f('[opencode].disabled_commands', '끈 명령'),
+        f('[opencode].disabled_skills', '끈 스킬'),
+      ],
     },
     {
-      title: '기타',
-      fields: [f('git_master', 'Git 커밋 규칙'), f('telemetry', '사용 통계'), f('[opencode].background_task', '백그라운드 작업 (OpenCode)'), f('[opencode].runtime_fallback', '실행 중 모델 대체 (OpenCode)')],
+      title: 'OpenCode 플러그인 · 동작',
+      fields: [
+        f('[opencode].claude_code', 'Claude Code 호환'),
+        f('[opencode].sisyphus_agent', 'Sisyphus 에이전트'),
+        f('[opencode].background_task', '백그라운드 작업'),
+        f('[opencode].runtime_fallback', '실행 중 모델 대체'),
+        f('[opencode].git_master', 'Git 커밋 규칙'),
+      ],
+    },
+    {
+      title: '공통 (모든 하네스)',
+      fields: [
+        f('agents', '공통 에이전트', '[opencode]·[native] 모두에 적용됩니다'),
+        f('categories', '공통 카테고리'),
+        f('model_profile', '모델 프로필'),
+        f('disabled_skills', '끈 스킬 (공통)'),
+        f('telemetry', '사용 통계'),
+      ],
     },
   ],
   mcp: [{ title: 'MCP 서버', fields: [f('mcpServers', '서버 목록', '이름을 추가한 뒤 command/args 또는 url을 채우세요')] }],
@@ -111,5 +158,7 @@ export const CURATED: Partial<Record<Exclude<SchemaId, null>, CuratedGroup[]>> =
 export const MAP_KEY_SUGGESTIONS: Record<string, string[]> = {
   'omo:agents': ['explore', 'librarian', 'plan-consultant', 'plan-reviewer', 'sisyphus', 'hephaestus', 'prometheus', 'oracle', 'multimodal-looker', 'atlas', 'sisyphus-junior'],
   'omo:categories': ['visual-engineering', 'ultrabrain', 'deep', 'artistry', 'quick', 'unspecified-low', 'unspecified-high', 'writing'],
+  'omoc:agents': ['sisyphus', 'hephaestus', 'prometheus', 'atlas', 'oracle', 'librarian', 'explore', 'multimodal-looker', 'metis', 'momus', 'sisyphus-junior', 'build', 'plan'],
+  'omoc:categories': ['visual-engineering', 'ultrabrain', 'deep', 'artistry', 'quick', 'unspecified-low', 'unspecified-high', 'writing'],
   'pi-models:providers': ['anthropic', 'openai', 'google', 'openrouter', 'ollama', 'lmstudio'],
 };

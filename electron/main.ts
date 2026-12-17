@@ -33,7 +33,7 @@ async function saveState(s: State) {
 let state: State = { recentProjects: [] };
 let project: string | null = null;
 
-const env = (): Env => ({ home: homedir(), project });
+const env = (): Env => ({ home: homedir(), project, xdgConfig: process.env.XDG_CONFIG_HOME || null });
 
 function target(id: unknown) {
   if (typeof id !== 'string') throw new Error('bad target id');

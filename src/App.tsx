@@ -4,10 +4,13 @@ import { TargetView } from './components/TargetView';
 import { api, type Target, type TargetList, type ToolId } from './lib/api';
 
 const TOOLS: { id: ToolId; name: string; sub: string }[] = [
-  { id: 'claude', name: 'Claude Code', sub: 'claude' },
+  { id: 'omoc', name: 'oh-my-opencode', sub: 'OpenCode 플러그인 4.x' },
+  { id: 'omo', name: 'oh-my-openagent', sub: '5.x · omo.jsonc' },
+  { id: 'claude', name: 'Claude Code', sub: '' },
   { id: 'pi', name: 'pi', sub: 'pi coding agent' },
-  { id: 'omo', name: 'oh-my-openagent', sub: 'omo' },
 ];
+
+const LAST_KEY = 'acm:lastTarget';
 
 const SCOPE_LABEL: Record<Target['scope'], string> = { user: '사용자', project: '프로젝트', managed: '관리형', legacy: '구버전' };
 
@@ -15,7 +18,8 @@ const base = (p: string) => p.split('/').filter(Boolean).pop() ?? p;
 
 export default function App() {
   const [list, setList] = useState<TargetList | null>(null);
-  const [selected, setSelected] = useState<string>('claude.user.settings');
+  const [selected, setSelected] = useState<string | null>(() => localStorage.getItem(LAST_KEY));
+  const [flash, setFlash] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -38,7 +42,17 @@ export default function App() {
     };
   }, []);
 
-  const target = useMemo(() => list?.targets.find((t) => t.id === selected) ?? list?.targets[0], [list, selected]);
+  // Last opened file, else the first one that exists (oh-my-opencode first).
+  const target = useMemo(() => {
+    const ts = list?.targets ?? [];
+    return ts.find((t) => t.id === selected) ?? TOOLS.flatMap((tool) => ts.filter((t) => t.tool === tool.id && t.exists))[0] ?? ts[0];
+  }, [list, selected]);
+
+  const select = useCallback((id: string, notice: string | null = null) => {
+    setSelected(id);
+    setFlash(notice);
+    localStorage.setItem(LAST_KEY, id);
+  }, []);
 
   const chooseProject = async (index: number | null | 'pick') => {
     try {
@@ -85,7 +99,7 @@ export default function App() {
             <div key={tool.id} className="tool">
               <div className="side-title">
                 {tool.name}
-                {!anyExists ? <span className="muted small"> · 설정 파일 없음</span> : null}
+                <div className="side-sub">{!anyExists ? '설정 파일 없음' : tool.sub}</div>
               </div>
               {(['user', 'project', 'managed', 'legacy'] as const).map((scope) => {
                 const ts = items.filter((t) => t.scope === scope && (scope === 'user' || scope === 'project' || t.exists));
@@ -94,7 +108,7 @@ export default function App() {
                   <div key={scope}>
                     <div className="scope">{SCOPE_LABEL[scope]}</div>
                     {ts.map((t) => (
-                      <button key={t.id} type="button" className={`nav ${target?.id === t.id ? 'on' : ''} ${t.exists ? '' : 'missing'}`} onClick={() => setSelected(t.id)} title={t.path}>
+                      <button key={t.id} type="button" className={`nav ${target?.id === t.id ? 'on' : ''} ${t.exists ? '' : 'missing'}`} onClick={() => select(t.id)} title={t.path}>
                         <span>{t.label}</span>
                         {t.readonly ? <span className="small">🔒</span> : !t.exists ? <span className="small muted">없음</span> : null}
                       </button>
@@ -109,7 +123,19 @@ export default function App() {
 
       <main className="main">
         {error ? <div className="banner error">{error}</div> : null}
-        {target && list ? <TargetView key={`${target.id}:${target.path}`} target={target} home={list.home} onSaved={refresh} /> : <div className="muted pad">불러오는 중…</div>}
+        {target && list ? (
+          <TargetView
+            key={`${target.id}:${target.path}`}
+            target={target}
+            targets={list.targets}
+            home={list.home}
+            initialNotice={flash}
+            onSaved={refresh}
+            onNavigate={(id, notice) => select(id, notice)}
+          />
+        ) : (
+          <div className="muted pad">불러오는 중…</div>
+        )}
       </main>
     </div>
   );

@@ -3,8 +3,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { MAP_KEY_SUGGESTIONS } from '../lib/curated';
 import { copyName, isSecretKey, type Path } from '../lib/jsonc';
+import { labelFor, OFF_LISTS, tableKind } from '../lib/omoc';
 import { buildRule, isPermissionList, MAP_PRESETS, RULE_TOOLS } from '../lib/presets';
 import { defaultOf, describe, mismatch, resolve, widgetFor, type Schema, type Widget } from '../lib/schema';
+import { AgentTable } from './AgentTable';
 
 export interface FieldCtx {
   root: Schema;
@@ -15,6 +17,8 @@ export interface FieldCtx {
   onRename: (objPath: Path, from: string, to: string) => void;
   /** Setting to scroll to and open (after "설정 추가"). */
   focus?: Path | null;
+  /** Model ids used anywhere in the file, suggested in model inputs. */
+  models?: string[];
 }
 
 interface Props {
@@ -27,6 +31,8 @@ interface Props {
   depth?: number;
   /** Extra buttons in the header (map entries: rename, duplicate). */
   actions?: ReactNode;
+  /** Start a nested field unfolded. */
+  defaultOpen?: boolean;
 }
 
 const keyOf = (path: Path) => path[path.length - 1];
@@ -53,30 +59,36 @@ export function initialFor(w: Widget): unknown {
   }
 }
 
-function Description({ text }: { text: string }) {
-  const [open, setOpen] = useState(false);
+/** The schema's own (English) description: one muted line, the full text on request. */
+function Description({ text, open, onToggle }: { text: string; open: boolean; onToggle: () => void }) {
   if (!text) return null;
-  const short = text.length > 180 && !open;
   return (
-    <div className="desc">
-      {short ? `${text.slice(0, 180).trimEnd()}… ` : `${text} `}
-      {text.length > 180 ? (
-        <button type="button" className="link" onClick={() => setOpen(!open)}>
-          {open ? '접기' : '더 보기'}
-        </button>
-      ) : null}
+    <div className={`desc ${open ? 'open' : 'clamp'}`} onClick={onToggle} title={open ? '' : '눌러서 전체 설명 보기'}>
+      {text}
     </div>
   );
 }
 
-export function Field({ ctx, schema, path, value, label, hint, depth = 0, actions }: Props) {
+const isHarness = (k: string | number | undefined) => typeof k === 'string' && /^\[.+\]$/.test(k);
+
+/** Korean label for oh-my-opencode / omo keys at the top level or inside a "[harness]" block. */
+function autoLabel(schemaId: string, path: Path): string | undefined {
+  if (schemaId !== 'omo' && schemaId !== 'omoc') return undefined;
+  if (path.length === 1 || (path.length === 2 && isHarness(path[0]))) return labelFor(String(path[path.length - 1]));
+  return undefined;
+}
+
+export function Field({ ctx, schema, path, value, label: givenLabel, hint, depth = 0, actions, defaultOpen }: Props) {
   const w = useMemo(() => widgetFor(schema, ctx.root), [schema, ctx.root]);
   const { text, deprecated } = useMemo(() => describe(schema, ctx.root), [schema, ctx.root]);
   const def = useMemo(() => defaultOf(schema, ctx.root), [schema, ctx.root]);
+  const [descOpen, setDescOpen] = useState(false);
   const warn = mismatch(w, value);
   const key = keyOf(path);
+  const label = givenLabel ?? autoLabel(ctx.schemaId, path);
   const isSet = value !== undefined;
   const set = (v: unknown) => ctx.onSet(path, v);
+  const table = tableKind(ctx.schemaId, path);
 
   const focused = !!ctx.focus && ctx.focus.length === path.length && startsWith(ctx.focus, path);
   const onFocusPath = !!ctx.focus && startsWith(ctx.focus, path);
@@ -85,16 +97,23 @@ export function Field({ ctx, schema, path, value, label, hint, depth = 0, action
     if (focused) ref.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [focused]);
 
-  const nested = w.kind === 'object' || w.kind === 'map' || w.kind === 'objectList';
+  const nested = !table && (w.kind === 'object' || w.kind === 'map' || w.kind === 'objectList');
+  // With a Korean label or hint the English description stays folded until asked for.
+  const quietDesc = !!(label || hint);
   const head = (
     <div className="field-head">
       <span className="field-label">
         {label ?? String(key)}
-        {label && label !== key ? <code className="field-key">{path.join('.')}</code> : null}
+        {label && label !== key ? <code className="field-key">{depth === 0 ? path.join('.') : String(key)}</code> : null}
         {deprecated ? <span className="badge warn">사용 중단</span> : null}
-        {isSet ? <span className="dot" title="파일에 값이 있습니다" /> : null}
+        {isSet ? <span className="badge set" title="파일에 값이 있습니다">설정됨</span> : null}
+        {text && quietDesc ? (
+          <button type="button" className={`info ${descOpen ? 'on' : ''}`} title="스키마 설명 보기" onClick={(e) => (e.preventDefault(), setDescOpen(!descOpen))}>
+            ?
+          </button>
+        ) : null}
       </span>
-      {!isSet && def !== undefined && !nested ? <span className="muted">기본값 {fmt(def)}</span> : null}
+      {!isSet && def !== undefined && !nested && !table ? <span className="muted small">기본값 {fmt(def)}</span> : null}
       <span className="field-actions">
         {!isSet && nested && !ctx.readonly ? (
           <button type="button" className="link" onClick={(e) => (e.preventDefault(), set(initialFor(w)))}>
@@ -110,27 +129,44 @@ export function Field({ ctx, schema, path, value, label, hint, depth = 0, action
       </span>
     </div>
   );
+  const desc = quietDesc ? (descOpen ? <Description text={text} open onToggle={() => setDescOpen(false)} /> : null) : <Description text={text} open={descOpen} onToggle={() => setDescOpen(!descOpen)} />;
+  const cls = `field ${isSet ? 'is-set' : 'is-unset'} ${focused ? 'focused' : ''}`;
+
+  if (table) {
+    return (
+      <div ref={ref} className={`${cls} table-field`}>
+        {head}
+        {hint ? <div className="hint">{hint}</div> : null}
+        {desc}
+        <AgentTable ctx={ctx} path={path} value={value} kind={table} />
+      </div>
+    );
+  }
 
   const body = <Editor ctx={ctx} w={w} schema={schema} path={path} value={value} set={set} depth={depth} />;
 
   if (nested) {
     return (
-      <details ref={ref} className={`field nested depth-${Math.min(depth, 3)} ${focused ? 'focused' : ''}`} open={(depth === 0 && isSet) || onFocusPath || undefined}>
+      <details ref={ref} className={`${cls} nested depth-${Math.min(depth, 3)}`} open={(depth === 0 && isSet) || defaultOpen || onFocusPath || undefined}>
         <summary>{head}</summary>
         {hint ? <div className="hint">{hint}</div> : null}
-        <Description text={text} />
+        {desc}
         {warn ? <div className="warn-text">⚠ {warn}</div> : null}
         {body}
       </details>
     );
   }
   return (
-    <div ref={ref} className={`field ${focused ? 'focused' : ''}`}>
-      {head}
-      {hint ? <div className="hint">{hint}</div> : null}
-      <Description text={text} />
-      {body}
-      {warn ? <div className="warn-text">⚠ {warn} (저장은 할 수 있습니다)</div> : null}
+    <div ref={ref} className={`${cls} simple depth-${Math.min(depth, 3)}`}>
+      <div className="field-info">
+        {head}
+        {hint ? <div className="hint">{hint}</div> : null}
+        {desc}
+      </div>
+      <div className="field-control">
+        {body}
+        {warn ? <div className="warn-text">⚠ {warn} (저장은 할 수 있습니다)</div> : null}
+      </div>
     </div>
   );
 }
@@ -168,8 +204,10 @@ function Editor({ ctx, w, schema, path, value, set, depth }: EditorProps) {
       return <TextInput value={value} set={set} readonly={ro} secret={isSecretKey(keyOf(path), path)} examples={w.examples} />;
     case 'enum':
       return <EnumInput w={w} value={value} set={set} readonly={ro} />;
-    case 'list':
-      return <ListInput options={w.options} value={value} set={set} readonly={ro} ruleBuilder={isPermissionList(ctx.schemaId, path)} />;
+    case 'list': {
+      const off = (ctx.schemaId === 'omo' || ctx.schemaId === 'omoc') && !w.options?.length ? OFF_LISTS[String(keyOf(path))] : undefined;
+      return <ListInput options={w.options ?? off} offList={String(keyOf(path)).startsWith('disabled_')} value={value} set={set} readonly={ro} ruleBuilder={isPermissionList(ctx.schemaId, path)} />;
+    }
     case 'map':
       return <MapInput ctx={ctx} w={w} schema={schema} path={path} value={value} depth={depth} />;
     case 'object':
@@ -369,7 +407,7 @@ function RuleBuilder({ onAdd }: { onAdd: (rule: string) => void }) {
   );
 }
 
-function ListInput({ options, value, set, readonly, ruleBuilder }: { options?: string[]; value: unknown; set: (v: unknown) => void; readonly: boolean; ruleBuilder?: boolean }) {
+function ListInput({ options, offList, value, set, readonly, ruleBuilder }: { options?: string[]; offList?: boolean; value: unknown; set: (v: unknown) => void; readonly: boolean; ruleBuilder?: boolean }) {
   const items = Array.isArray(value) ? (value as unknown[]) : [];
   const [draft, setDraft] = useState('');
   /** Adds one or more items (pasting several lines adds each line). */
@@ -388,27 +426,7 @@ function ListInput({ options, value, set, readonly, ruleBuilder }: { options?: s
     set(next);
   };
   if (options?.length) {
-    const extra = items.filter((x) => !options.includes(x as string));
-    return (
-      <div className="checks">
-        {options.map((o) => (
-          <label key={o} className="check">
-            <input type="checkbox" disabled={readonly} checked={items.includes(o)} onChange={(e) => set(e.target.checked ? [...items, o] : items.filter((x) => x !== o))} />
-            {o}
-          </label>
-        ))}
-        {extra.map((x) => (
-          <span key={fmt(x)} className="chip">
-            {fmt(x)} <em>(목록에 없음)</em>
-            {!readonly ? (
-              <button type="button" onClick={() => set(items.filter((y) => y !== x))}>
-                ✕
-              </button>
-            ) : null}
-          </span>
-        ))}
-      </div>
-    );
+    return <CheckList options={options} offList={!!offList} items={items} set={set} readonly={readonly} />;
   }
   return (
     <div className="list">
@@ -447,6 +465,74 @@ function ListInput({ options, value, set, readonly, ruleBuilder }: { options?: s
               추가
             </button>
           </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * A list with known values as checkboxes. Long lists (hooks: ~60) show only what is checked, with a
+ * searchable picker on demand.
+ */
+function CheckList({ options, offList, items, set, readonly }: { options: string[]; offList: boolean; items: unknown[]; set: (v: unknown) => void; readonly: boolean }) {
+  const long = options.length > 12;
+  const [open, setOpen] = useState(!long);
+  const [filter, setFilter] = useState('');
+  const [draft, setDraft] = useState('');
+  const extra = items.filter((x) => !options.includes(x as string));
+  const toggle = (o: string, on: boolean) => set(on ? [...items, o] : items.filter((x) => x !== o));
+  const q = filter.trim().toLowerCase();
+  const shown = options.filter((o) => !q || o.toLowerCase().includes(q));
+  const addCustom = () => {
+    const t = draft.trim();
+    if (!t || items.includes(t)) return;
+    set([...items, t]);
+    setDraft('');
+  };
+  const chips = long || extra.length ? (long ? items : extra) : [];
+  return (
+    <div className="checklist">
+      {offList ? <div className="hint">{items.length ? `${items.length}개 꺼짐` : '모두 켜져 있습니다'}{!long || open ? ' · 체크한 항목이 꺼집니다' : ''}</div> : null}
+      {chips.length ? (
+        <div className="chips">
+          {chips.map((x) => (
+            <span key={fmt(x)} className={`chip ${offList ? 'off' : ''}`}>
+              {fmt(x)}
+              {!options.includes(x as string) ? <em> (목록에 없음)</em> : null}
+              {!readonly ? (
+                <button type="button" title={offList ? '다시 켜기' : '빼기'} onClick={() => set(items.filter((y) => y !== x))}>
+                  ✕
+                </button>
+              ) : null}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {long ? (
+        <button type="button" className="link" onClick={() => setOpen(!open)}>
+          {open ? '목록 닫기' : `${options.length}개 목록에서 고르기`}
+        </button>
+      ) : null}
+      {open ? (
+        <>
+          {long ? <input className="input narrow filter" value={filter} placeholder="이름으로 찾기" spellCheck={false} onChange={(e) => setFilter(e.target.value)} /> : null}
+          <div className={`checks ${options.length > 8 ? 'grid' : ''}`}>
+            {shown.map((o) => (
+              <label key={o} className={`check ${items.includes(o) ? (offList ? 'off' : 'on') : ''}`}>
+                <input type="checkbox" disabled={readonly} checked={items.includes(o)} onChange={(e) => toggle(o, e.target.checked)} />
+                <span>{o}</span>
+              </label>
+            ))}
+          </div>
+          {!readonly && offList ? (
+            <div className="row add-row">
+              <input className="input narrow" value={draft} placeholder="목록에 없는 이름" spellCheck={false} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addCustom()} />
+              <button type="button" onClick={addCustom} disabled={!draft.trim()}>
+                추가
+              </button>
+            </div>
+          ) : null}
         </>
       ) : null}
     </div>

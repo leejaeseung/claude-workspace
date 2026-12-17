@@ -16,8 +16,11 @@
   --ok-bg: #e7f6ea;
   --add: #e6f6e9;
   --del: #fdecea;
+  --set: #0a66d8;
+  --set-bg: #f2f7ff;
   font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', sans-serif;
-  font-size: 13px;
+  font-size: 13.5px;
+  line-height: 1.45;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -37,6 +40,8 @@
     --ok-bg: #173320;
     --add: #18321f;
     --del: #3d1c19;
+    --set: #5aa2ff;
+    --set-bg: #1f2a3a;
   }
 }
 
@@ -54,6 +59,7 @@ code,
   font-size: 12px;
 }
 button {
+  white-space: nowrap;
   font: inherit;
   color: var(--text);
   background: var(--panel);
@@ -237,9 +243,72 @@ button.icon {
   font-size: 15px;
   margin: 20px 0 6px;
 }
+.target-body > * {
+  max-width: 1080px;
+}
 .field {
-  padding: 10px 0;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--border);
+  border-left: 3px solid transparent;
+}
+.field.is-set {
+  border-left-color: var(--set);
+}
+.field.depth-0.is-set,
+.field.table-field.is-set,
+details.field.is-set:not(.depth-1):not(.depth-2):not(.depth-3) {
+  background: var(--set-bg);
+}
+.field.is-unset > .field-info .field-label,
+.field.is-unset > summary .field-label,
+.field.is-unset > .field-head .field-label {
+  font-weight: 500;
+}
+/* Label and help on the left, the control on the right. */
+.field.simple {
+  display: grid;
+  grid-template-columns: minmax(200px, 38%) 1fr;
+  gap: 2px 20px;
+  align-items: start;
+}
+.field.simple .field-control {
+  min-width: 0;
+  padding-top: 1px;
+}
+.field.simple .field-head {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.field.simple .field-actions {
+  margin-left: 0;
+}
+.field-info {
+  min-width: 0;
+}
+.badge.set {
+  color: var(--set);
+  border-color: var(--set);
+  background: none;
+  font-weight: 500;
+}
+button.info {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  margin-left: 4px;
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--muted);
+}
+button.info.on {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.side-sub {
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--muted);
 }
 .field.nested > summary {
   list-style: none;
@@ -262,7 +331,7 @@ button.icon {
 .field.depth-2,
 .field.depth-3 {
   border-bottom: none;
-  padding: 6px 0;
+  padding: 6px 0 6px 10px;
 }
 .field-head {
   display: flex;
@@ -292,8 +361,16 @@ button.icon {
   color: var(--muted);
   font-size: 12px;
   line-height: 1.45;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   white-space: pre-wrap;
+}
+.desc {
+  cursor: pointer;
+}
+.desc.clamp {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .warn-text {
   color: var(--warn);
@@ -544,4 +621,190 @@ details.field.focused > summary {
 .palette-desc {
   color: var(--muted);
   font-size: 12px;
+}
+
+/* Off-lists (disabled_hooks …) */
+.checks.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 2px 14px;
+}
+.check span {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+.check.off span {
+  color: var(--error);
+  text-decoration: line-through;
+}
+.check.big {
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 10px;
+}
+.check.big span {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+/* Agent / category table */
+.agent-table-wrap {
+  margin-top: 6px;
+}
+.agent-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.agent-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.agent-table td {
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.agent-table td.name {
+  width: 30%;
+}
+.agent-table .role {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.agent-table tr.unset td.name strong {
+  font-weight: 500;
+  color: var(--muted);
+}
+.agent-table tr.off td.name strong {
+  text-decoration: line-through;
+}
+.agent-table tr.open > td {
+  background: var(--panel);
+}
+.agent-table tr.detail > td {
+  background: var(--panel);
+  padding: 4px 12px 12px;
+}
+.agent-table td.actions {
+  white-space: nowrap;
+  text-align: right;
+}
+.agent-table td.actions .link + .link {
+  margin-left: 8px;
+}
+.input.cell {
+  max-width: none;
+  padding: 3px 6px;
+}
+.input.cell.num {
+  width: 64px;
+}
+select.input.cell {
+  width: 96px;
+}
+button.toggle {
+  min-width: 44px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  color: var(--muted);
+}
+button.toggle.on {
+  background: var(--ok-bg);
+  color: inherit;
+  border-color: transparent;
+}
+.empty-note {
+  padding: 8px 0;
+}
+.row .push,
+.row.push {
+  margin-left: auto;
+}
+
+/* Migration */
+.note {
+  margin: 0 24px 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.migrate-banner {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 6px 24px 2px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+.migrate-banner button {
+  flex-shrink: 0;
+}
+.modal.migrate {
+  width: min(760px, 92vw);
+}
+.migrate-paths {
+  margin-bottom: 10px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.migrate-body {
+  overflow-y: auto;
+  flex: 1;
+  margin-bottom: 12px;
+}
+.migrate-body section {
+  margin: 10px 0;
+}
+.migrate-body h3 {
+  font-size: 13.5px;
+  margin: 0 0 4px;
+}
+.migrate-list {
+  margin: 4px 0;
+  padding-left: 18px;
+  columns: 2;
+}
+.migrate-list li {
+  break-inside: avoid;
+}
+.migrate-body .banner ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.migrate-body .diff {
+  max-height: 320px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 0 4px;
+}
+.chip {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  background: var(--panel);
+}
+.chip.off {
+  color: var(--error);
+  border-color: color-mix(in srgb, var(--error) 40%, transparent);
+}
+.input.filter {
+  display: block;
+  margin: 6px 0;
+}
+.target-head {
+  padding-bottom: 4px;
 }

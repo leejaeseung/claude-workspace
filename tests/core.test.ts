@@ -35,10 +35,35 @@ test('registry: project targets only appear with a project, omo falls back to om
   });
 });
 
-test('registry: legacy omo files are detected and read-only', async () => {
+test('registry: oh-my-opencode files are editable targets in upstream discovery order', async () => {
   await sandbox(async (home) => {
-    await mkdir(join(home, '.config', 'opencode'), { recursive: true });
-    await writeFile(join(home, '.config', 'opencode', 'oh-my-opencode.json'), '{}');
+    const oc = join(home, '.config', 'opencode');
+    // Nothing yet: a new file would be oh-my-opencode.json.
+    let t = findTarget({ home, project: null }, 'omoc.user.config')!;
+    assert.equal(t.path, join(oc, 'oh-my-opencode.json'));
+    assert.equal(t.exists, false);
+    assert.equal(t.readonly, false);
+    assert.equal(t.kind, 'jsonc'); // comments are allowed even in the .json file
+
+    await mkdir(oc, { recursive: true });
+    await writeFile(join(oc, 'oh-my-opencode.json'), '{}');
+    await writeFile(join(oc, 'oh-my-opencode.jsonc'), '{}');
+    t = findTarget({ home, project: null }, 'omoc.user.config')!;
+    assert.equal(t.path, join(oc, 'oh-my-opencode.jsonc'));
+
+    // XDG_CONFIG_HOME moves OpenCode's folder.
+    t = findTarget({ home, project: null, xdgConfig: '/xdg' }, 'omoc.user.config')!;
+    assert.equal(t.path, '/xdg/opencode/oh-my-opencode.json');
+
+    assert.equal(findTarget({ home, project: '/work/app' }, 'omoc.project.config')!.path, '/work/app/.opencode/oh-my-opencode.json');
+    assert.equal(resolveTargets({ home, project: null }).filter((x) => x.scope === 'legacy').length, 0);
+  });
+});
+
+test('registry: ~/.omo/config.jsonc is shown read-only as legacy', async () => {
+  await sandbox(async (home) => {
+    await mkdir(join(home, '.omo'), { recursive: true });
+    await writeFile(join(home, '.omo', 'config.jsonc'), '{}');
     const legacy = resolveTargets({ home, project: null }).filter((t) => t.scope === 'legacy');
     assert.equal(legacy.length, 1);
     assert.equal(legacy[0].readonly, true);

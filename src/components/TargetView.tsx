@@ -7,6 +7,7 @@ import { resolve, schemaAt, widgetFor, type Schema } from '../lib/schema';
 import { loadSchema } from '../lib/schemas';
 import { AddSettingDialog } from './AddSettingDialog';
 import { Field, initialFor, type FieldCtx } from './Field';
+import { MigrateDialog } from './MigrateDialog';
 
 type Tab = 'main' | 'all' | 'raw';
 
@@ -16,19 +17,46 @@ interface Loaded {
   exists: boolean;
 }
 
-export function TargetView({ target, home, onSaved }: { target: Target; home: string; onSaved: () => void }) {
+/** Every model id in the file (model, models[], fallback_models[]), for suggestions. */
+function modelsIn(value: unknown): string[] {
+  const out = new Set<string>();
+  const walk = (v: unknown, key: string) => {
+    if (typeof v === 'string') {
+      if ((key === 'model' || key === 'models' || key === 'fallback_models') && v.includes('/')) out.add(v);
+    } else if (Array.isArray(v)) v.forEach((x) => walk(x, key));
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, k);
+  };
+  walk(value, '');
+  return [...out].sort();
+}
+
+// Where each oh-my-opencode file migrates to.
+const MIGRATE_TO: Record<string, string> = { 'omoc.user.config': 'omo.user.config', 'omoc.project.config': 'omo.project.config' };
+
+interface ViewProps {
+  target: Target;
+  targets: Target[];
+  home: string;
+  /** Message to show when the view opens (e.g. after a migration jumped here). */
+  initialNotice?: string | null;
+  onSaved: () => void;
+  onNavigate: (id: string, notice: string) => void;
+}
+
+export function TargetView({ target, targets, home, initialNotice, onSaved, onNavigate }: ViewProps) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [text, setText] = useState('');
   const [schema, setSchema] = useState<Schema | null>(null);
   const [tab, setTab] = useState<Tab>('main');
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(initialNotice ?? null);
   const [reviewing, setReviewing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState('');
   const [backups, setBackups] = useState<string[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [focus, setFocus] = useState<Path | null>(null);
+  const [migrating, setMigrating] = useState(false);
   // Undo/redo of edits made through the form (the raw editor also has the textarea's own undo).
   const [past, setPast] = useState<string[]>([]);
   const [future, setFuture] = useState<string[]>([]);
@@ -90,7 +118,6 @@ export function TargetView({ target, home, onSaved }: { target: Target; home: st
   useEffect(() => {
     let cancelled = false;
     setLoaded(null);
-    setNotice(null);
     setBackups(null);
     setTab(isMarkdown || !target.schema ? 'raw' : CURATED[target.schema!] ? 'main' : 'all');
     api.read(target.id).then(
@@ -134,10 +161,17 @@ export function TargetView({ target, home, onSaved }: { target: Target; home: st
     [commit],
   );
 
+  const models = useMemo(() => modelsIn(parsed.value), [parsed.value]);
   const ctx: FieldCtx | null = useMemo(
-    () => (schema ? { root: schema, schemaId: target.schema ?? '', readonly: target.readonly, onSet, onRename, focus } : null),
-    [schema, target.schema, target.readonly, onSet, onRename, focus],
+    () => (schema ? { root: schema, schemaId: target.schema ?? '', readonly: target.readonly, onSet, onRename, focus, models } : null),
+    [schema, target.schema, target.readonly, onSet, onRename, focus, models],
   );
+
+  // oh-my-opencode file → its omo.jsonc; omo.jsonc → the oh-my-opencode file it can import from.
+  const migrateFrom = target.id in MIGRATE_TO ? target : targets.find((t) => MIGRATE_TO[t.id] === target.id && t.exists);
+  const migrateTo = migrateFrom ? targets.find((t) => t.id === MIGRATE_TO[migrateFrom.id]) : undefined;
+  const alreadyImported = target.id !== migrateFrom?.id && !!parsed.value && typeof parsed.value === 'object' && '[opencode]' in (parsed.value as object);
+  const canMigrate = !!migrateFrom?.exists && !!migrateTo && (target.id !== migrateFrom.id || loaded?.exists) && !alreadyImported;
 
   const canAdd = !!schema && !target.readonly && !isMarkdown && target.id !== 'claude.user.state';
 
@@ -230,7 +264,7 @@ export function TargetView({ target, home, onSaved }: { target: Target; home: st
         </div>
         <div className="head-actions">
           <button type="button" onClick={() => api.reveal(target.id)}>
-            Finder에서 보기
+            {navigator.platform.startsWith('Mac') ? 'Finder에서 보기' : '폴더 열기'}
           </button>
           {!target.readonly ? (
             <button type="button" onClick={showBackups}>
@@ -240,7 +274,27 @@ export function TargetView({ target, home, onSaved }: { target: Target; home: st
         </div>
       </header>
 
-      {target.note ? <div className={`banner ${target.scope === 'legacy' || target.readonly ? 'warn' : ''}`}>{target.note}</div> : null}
+      {target.note ? (
+        target.scope === 'legacy' || target.readonly ? <div className="banner warn">{target.note}</div> : <div className="note">{target.note}</div>
+      ) : null}
+      {canMigrate ? (
+        <div className="migrate-banner">
+          <span>
+            {target.id === migrateFrom!.id ? (
+              <>
+                oh-my-openagent 5.x로 옮길 준비가 되면 이 설정을 <code>{migrateTo!.path.replace(home, '~')}</code>로 옮길 수 있습니다.
+              </>
+            ) : (
+              <>
+                oh-my-opencode 설정(<code>{migrateFrom!.path.replace(home, '~')}</code>)을 이 파일의 <code>[opencode]</code>로 가져올 수 있습니다.
+              </>
+            )}
+          </span>
+          <button type="button" disabled={dirty} title={dirty ? '저장하지 않은 변경을 먼저 저장하세요' : ''} onClick={() => setMigrating(true)}>
+            {target.id === migrateFrom!.id ? '5.x로 옮기기…' : '가져오기…'}
+          </button>
+        </div>
+      ) : null}
       {error ? (
         <div className="banner error">
           {error}{' '}
@@ -342,6 +396,21 @@ export function TargetView({ target, home, onSaved }: { target: Target; home: st
       ) : null}
 
       {adding && schema ? <AddSettingDialog root={schema} value={parsed.value} onPick={(e, exists) => pickSetting(e.path, exists, e.schema)} onClose={() => setAdding(false)} /> : null}
+      {migrating && migrateFrom && migrateTo ? (
+        <MigrateDialog
+          source={migrateFrom}
+          dest={migrateTo}
+          home={home}
+          onClose={() => setMigrating(false)}
+          onDone={(id, created) => {
+            setMigrating(false);
+            onSaved();
+            const msg = `oh-my-opencode 설정을 옮겼습니다. 원래 파일은 그대로 있습니다.${created ? '' : ' 이 파일의 이전 내용은 백업해 두었습니다.'}`;
+            if (id === target.id) reload().then(() => setNotice(msg));
+            else onNavigate(id, msg);
+          }}
+        />
+      ) : null}
       {reviewing && loaded ? <DiffDialog before={loaded.base} after={text} saving={saving} onCancel={() => setReviewing(false)} onConfirm={save} /> : null}
     </div>
   );
