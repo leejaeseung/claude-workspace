@@ -1,13 +1,14 @@
 # Agent Config Manager 기획서
 
-AI 코딩 에이전트(Claude Code, pi, oh-my-openagent)의 설정 파일을 macOS 앱 화면에서 보고 고치는 관리 도구입니다.
+AI 코딩 에이전트(oh-my-opencode, oh-my-openagent, Claude Code, pi)의 설정 파일을 macOS 앱 화면에서 보고 고치는 관리 도구입니다.
 
 ## 1. 문제
 
 - 에이전트마다 설정 파일의 위치, 형식, 키 이름이 모두 다릅니다.
   - Claude Code: `~/.claude/settings.json` 외 3계층
   - pi: `~/.pi/agent/settings.json`, `models.json`
-  - oh-my-openagent: `~/.omo/omo.jsonc`, 주석이 있는 JSONC
+  - oh-my-opencode(OpenCode 플러그인 4.x): `~/.config/opencode/oh-my-opencode.json[c]`, 주석이 있는 JSONC
+  - oh-my-openagent(5.x): `~/.omo/omo.jsonc`, 플러그인 설정은 `[opencode]` 블록
 - 키가 수십~수백 개이고 버전마다 바뀝니다. 어떤 값이 허용되는지 알려면 문서를 찾아봐야 합니다.
 - 손으로 고치다 쉼표 하나를 틀리면 에이전트가 설정을 무시하거나 실행되지 않습니다. 되돌릴 백업도 없습니다.
 - 사용자 설정과 프로젝트 설정이 겹쳐서, 지금 어느 파일에 무엇이 들어 있는지 한눈에 보기 어렵습니다.
@@ -34,6 +35,10 @@ AI 코딩 에이전트(Claude Code, pi, oh-my-openagent)의 설정 파일을 mac
 | F11 | 템플릿 | MCP 서버, pi 프로바이더, omo 에이전트·카테고리 |
 | F12 | 권한 규칙 도우미 | 도구와 대상을 고르면 Claude Code 권한 규칙 문자열을 만들어 줍니다 |
 | F13 | 실행 취소 | 폼 편집을 ⌘Z / ⇧⌘Z로 되돌립니다(200단계). 원본 탭에서 연속으로 타이핑한 내용은 한 단계로 묶습니다 |
+| F14 | 에이전트·카테고리 표 | oh-my-opencode와 omo.jsonc의 agents·categories를 한 줄에 하나씩 보여 주고 모델·추론·온도·켜기/끄기를 바로 고칩니다. 기본 에이전트에는 역할을 한국어로 붙이고, 파일에 쓴 모델을 자동 완성으로 제안합니다 |
+| F15 | 끄기 목록 | disabled_hooks·disabled_mcps·disabled_agents·disabled_skills를 업스트림 이름 목록의 체크박스로 보여 줍니다. 긴 목록은 꺼진 항목만 보이고 필요할 때 펼쳐 검색합니다 |
+| F16 | 5.x로 옮기기 | oh-my-opencode 설정을 omo.jsonc의 `[opencode]`로 옮깁니다. 아래 4.1절 |
+| F17 | 읽기 쉬운 화면 | 이름·설명은 왼쪽, 입력은 오른쪽 두 칸 배치. 값이 있는 설정은 파란 줄과 "설정됨" 표시. 영어 스키마 설명은 한 줄로 줄이거나 ? 버튼 뒤로 숨깁니다. 마지막으로 연 파일을 기억합니다 |
 
 ## 4. 지원 파일
 
@@ -49,9 +54,23 @@ AI 코딩 에이전트(Claude Code, pi, oh-my-openagent)의 설정 파일을 mac
 | | 사용자 | `~/.pi/agent/AGENTS.md` | 문서 편집 |
 | | 사용자 | `~/.pi/agent/auth.json` | **다루지 않음**: 형식이 공개되지 않았고 인증 정보가 들어 있습니다 |
 | | 프로젝트 | `.pi/settings.json`, `AGENTS.md` | 편집 |
-| oh-my-openagent | 사용자 | `~/.omo/omo.jsonc`, 없고 `omo.json`만 있으면 그 파일 | 편집, 주석 보존 (스키마: omo.schema.json) |
+| oh-my-opencode (4.x) | 사용자 | `$OPENCODE_CONFIG_DIR`, `$XDG_CONFIG_HOME/opencode/`(없으면 `~/.config/opencode/`), OpenCode 데스크톱 앱 폴더(macOS: `~/Library/Application Support/ai.opencode.desktop[.dev]`) 순서로, 각 폴더의 `oh-my-openagent.jsonc` → `.json` → `oh-my-opencode.jsonc` → `.json` 중 처음 있는 파일. 새로 만들면 `oh-my-opencode.json` | 편집, 주석 보존 (스키마: 마지막 4.x인 v4.19.4의 oh-my-opencode.schema.json. 4.x는 모르는 키가 있으면 파일을 거부할 수 있어 5.x 스키마를 쓰지 않습니다) |
+| | 프로젝트 | `.opencode/` 안의 같은 이름 | 편집 |
+| oh-my-openagent (5.x) | 사용자 | `~/.omo/omo.jsonc`, 없고 `omo.json`만 있으면 그 파일 | 편집, 주석 보존 (스키마: omo.schema.json) |
 | | 프로젝트 | `.omo/omo.jsonc` | 편집 |
-| | 구버전 | `~/.config/opencode/oh-my-opencode.json[c]`, `oh-my-openagent.json[c]`, `~/.omo/config.jsonc` | **읽기 전용 + 안내**: 이미 omo.jsonc로 옮겨졌고 더 이상 읽히지 않는다고 알립니다 |
+| | 구버전 | `~/.omo/config.jsonc` | **읽기 전용 + 안내**: 초기 5.x 파일로, omo.jsonc로 옮겨진 뒤 더 이상 읽히지 않는다고 알립니다 |
+
+### 4.1 oh-my-opencode → oh-my-openagent 옮기기
+
+업스트림 마이그레이션(`packages/omo-opencode/src/config-migration/transform-opencode.ts`)과 같은 규칙입니다. 라이선스가 명시되어 있지 않아 코드를 복사하지 않고 규칙만 옮겨 구현했습니다(`src/lib/migrate.ts`).
+
+- `$schema`, `_migrations`, `appliedMigrations`는 버립니다. `omo_agent`는 `sisyphus_agent`로 이름을 바꿉니다.
+- 5.x `[opencode]` 블록이 같은 이름으로 받는 44개 키를 그대로 `[opencode]` 아래로 옮깁니다. `task`는 `allowedProviders`만 옮기고, 문자열 목록이 아니면 `[]`(아무 프로바이더도 허용 안 함)로 옮깁니다.
+- 그 밖의 키는 "옮기지 않는 설정"으로 보여 줍니다.
+- 업스트림과 다른 점: 업스트림은 `agents`·`categories`를 옮기지 않습니다. 5.x 문서가 OpenCode용 에이전트 설정을 `[opencode].agents`에 두므로, 이 앱은 기본으로 함께 옮기고 끌 수 있게 합니다.
+- 덮어쓰지 않음: omo.jsonc에 이미 있는 값은 그대로 두고 목록으로 보여 줍니다. 주석과 다른 키는 보존합니다.
+- 저장은 일반 저장과 같은 경로(충돌 확인, 백업, 원자적 쓰기)를 씁니다. 원래 파일은 지우거나 옮기지 않고, `_migrations` 표시도 쓰지 않습니다. 5.x가 처음 실행될 때 업스트림 마이그레이션이 원래 파일을 백업 폴더로 옮기며, 이미 들어간 값은 덮어쓰지 않습니다.
+- `profiles/<이름>/` 아래의 프로필 파일은 옮기지 않습니다.
 
 ## 5. 화면 구성
 
@@ -89,7 +108,7 @@ AI 코딩 에이전트(Claude Code, pi, oh-my-openagent)의 설정 파일을 mac
 2. **자동 백업**: 저장할 때마다 원본을 `~/Library/Application Support/Agent Config Manager/backups/<도구>/<파일>-<시각>`에 복사합니다. 파일당 최근 30개만 남깁니다.
 3. **원자적 쓰기**: 임시 파일에 쓴 뒤 이름을 바꿔 덮어씁니다. 중간에 실패해도 원본은 깨지지 않습니다.
 4. **형식 검사**: JSON/JSONC 파일은 문법 오류가 있으면 저장을 거부합니다. 스키마에 맞지 않는 값은 경고만 하고 저장은 허용합니다. 스키마가 도구 릴리스보다 늦을 수 있어서입니다.
-5. **읽기 전용 파일**: 관리형 설정, `~/.claude.json`, 구버전 omo 파일은 메인 프로세스에서 쓰기를 거부합니다.
+5. **읽기 전용 파일**: 관리형 설정, `~/.claude.json`, `~/.omo/config.jsonc`는 메인 프로세스에서 쓰기를 거부합니다.
 
 ## 8. 범위 밖 (다음 버전 후보)
 
@@ -107,8 +126,9 @@ AI 코딩 에이전트(Claude Code, pi, oh-my-openagent)의 설정 파일을 mac
   - 백업이 생기는지
   - 변경 충돌을 거부하는지
   - 잘못된 JSON 저장을 거부하는지
-  - 구버전 파일을 감지하는지
+  - oh-my-opencode 파일을 업스트림 순서로 찾고 편집 가능한지
+  - 5.x로 옮길 때 업스트림 규칙을 따르고, 기존 값과 주석을 덮어쓰지 않는지
   - 스키마에서 폼 위젯 종류가 맞게 나오는지
 - 타입 검사, 화면 빌드
 - macOS 패키지(`arm64`, `x64`) 생성 후 번들 구조 확인
-- 실제 실행과 화면 확인은 Mac에서만 할 수 있습니다
+- Linux에서 실제 Electron 앱을 화면 없이 띄워(Playwright, `--ozone-platform=headless`) 가짜 홈 폴더로 화면을 찍어 확인합니다. Mac 고유 동작(Finder, 창 꾸밈)은 Mac에서만 확인할 수 있습니다

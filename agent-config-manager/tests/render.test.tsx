@@ -17,6 +17,7 @@ const SCHEMAS: [string, Schema][] = [
   ['pi-settings', load('pi-settings.schema.json')],
   ['pi-models', load('pi-models.schema.json')],
   ['omo', load('omo.schema.json')],
+  ['omoc', load('oh-my-opencode.schema.json')],
 ];
 
 const SAMPLE: Record<string, unknown> = {
@@ -31,6 +32,14 @@ const SAMPLE: Record<string, unknown> = {
   },
   'pi-settings': { defaultProvider: 'anthropic', defaultThinkingLevel: 'high', compaction: { enabled: true }, quietStartup: 'header' },
   'pi-models': { providers: { ollama: { baseUrl: 'http://localhost:11434/v1', api: 'openai-completions', apiKey: 'ollama', models: [{ id: 'qwen' }] } } },
+  omoc: {
+    agents: { sisyphus: { model: 'anthropic/claude-opus-4-5', temperature: 0.3 }, oracle: { model: 'openai/gpt-5.2', reasoningEffort: 'high', disable: true } },
+    categories: { quick: { model: 'anthropic/claude-haiku-4-5' }, mine: { model: 'x/y' } },
+    disabled_hooks: ['comment-checker', 'not-a-real-hook'],
+    disabled_mcps: ['websearch'],
+    claude_code: { hooks: true },
+    omo_agent: { disabled: false },
+  },
   omo: {
     agents: { oracle: { model: 'openai/gpt-6.3-astra', reasoning: 'high' } },
     categories: { quick: { model: 'x', models: ['a', { model: 'b' }] } },
@@ -91,4 +100,21 @@ test('read-only files show no add/delete controls', () => {
   const ctx: FieldCtx = { root: claude, schemaId: 'claude-settings', readonly: true, onSet: () => {}, onRename: () => {} };
   const out = renderToString(<Field ctx={ctx} schema={schemaAt(claude, ['env'])} path={['env']} value={{ FOO: '1' }} />);
   assert.doesNotMatch(out, /이름 바꾸기|삭제|추가/);
+});
+
+test('oh-my-opencode: agents render as a table, long off-lists as chips', () => {
+  const root = load('oh-my-opencode.schema.json');
+  const ctx: FieldCtx = { root, schemaId: 'omoc', readonly: false, onSet: () => {}, onRename: () => {}, models: ['openai/gpt-5.2'] };
+  const value = SAMPLE.omoc as Record<string, unknown>;
+  const agents = renderToString(<Field ctx={ctx} schema={schemaAt(root, ['agents'])} path={['agents']} value={value.agents} />);
+  assert.match(agents, /class="agent-table"/);
+  assert.match(agents, /메인 오케스트레이터/); // Korean role of sisyphus
+  assert.match(agents, /에이전트별 모델/); // Korean key label
+  assert.match(agents, /tr class="set off/); // oracle is disabled
+  assert.match(agents, /value="high"/);
+  const hooks = renderToString(<Field ctx={ctx} schema={schemaAt(root, ['disabled_hooks'])} path={['disabled_hooks']} value={value.disabled_hooks} />);
+  assert.match(hooks, /2개 꺼짐/);
+  assert.match(hooks, /목록에서 고르기/);
+  assert.match(hooks, /not-a-real-hook/);
+  assert.doesNotMatch(hooks, /type="checkbox"/); // the 57-item list stays folded
 });

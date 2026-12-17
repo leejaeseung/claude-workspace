@@ -3,10 +3,10 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-export type ToolId = 'claude' | 'pi' | 'omo';
+export type ToolId = 'claude' | 'pi' | 'omo' | 'omoc';
 export type Scope = 'user' | 'project' | 'managed' | 'legacy';
 export type Kind = 'json' | 'jsonc' | 'markdown';
-export type SchemaId = 'claude-settings' | 'pi-settings' | 'pi-models' | 'omo' | 'mcp' | null;
+export type SchemaId = 'claude-settings' | 'pi-settings' | 'pi-models' | 'omo' | 'omoc' | 'mcp' | null;
 
 export interface TargetDef {
   id: string;
@@ -18,20 +18,49 @@ export interface TargetDef {
   readonly: boolean;
   /** Shown under the title (why it is read-only, what to do after saving, ...). */
   note?: string;
-  /** Where to look, first existing wins; the first is where a new file is created. */
+  /** Where to look, first existing wins; the first is where a new file is created (unless createAt). */
   candidates: (env: Env) => string[];
+  createAt?: (env: Env) => string;
 }
 
 export interface Env {
   home: string;
   /** Selected project folder, or null when only user scope is shown. */
   project: string | null;
+  /** $XDG_CONFIG_HOME, when set (OpenCode looks there instead of ~/.config). */
+  xdgConfig?: string | null;
+  /** $OPENCODE_CONFIG_DIR, when set: OpenCode's config folder, ahead of every other. */
+  opencodeConfigDir?: string | null;
+  /** Defaults to this machine's platform. */
+  platform?: NodeJS.Platform;
 }
 
 export interface Target extends Omit<TargetDef, 'candidates'> {
   path: string;
   exists: boolean;
 }
+
+const configBase = (env: Env) => env.xdgConfig || join(env.home, '.config');
+
+/** OpenCode's config folder: $XDG_CONFIG_HOME/opencode, else ~/.config/opencode. */
+export const opencodeDir = (env: Env) => join(configBase(env), 'opencode');
+
+// OpenCode desktop app (Tauri) folders, which upstream also searches.
+const TAURI_IDS = ['ai.opencode.desktop', 'ai.opencode.desktop.dev'];
+
+/** Folders the OpenCode plugin reads its user config from, highest precedence first (upstream configRoots). */
+export function opencodeRoots(env: Env): string[] {
+  const tauriBase = (env.platform ?? process.platform) === 'darwin' ? join(env.home, 'Library', 'Application Support') : configBase(env);
+  const roots = [...(env.opencodeConfigDir ? [env.opencodeConfigDir] : []), opencodeDir(env), ...TAURI_IDS.map((id) => join(tauriBase, id))];
+  return [...new Set(roots)];
+}
+
+// The OpenCode plugin (oh-my-opencode, renamed oh-my-openagent in late 4.x) reads the first of these,
+// in upstream's discovery order.
+const OMOC_NAMES = ['oh-my-openagent.jsonc', 'oh-my-openagent.json', 'oh-my-opencode.jsonc', 'oh-my-opencode.json'];
+const omocCandidates = (dir: string) => OMOC_NAMES.map((n) => join(dir, n));
+// A new file is created as oh-my-opencode.json: every 4.x release reads that name.
+const omocNew = (dir: string) => join(dir, 'oh-my-opencode.json');
 
 const MANAGED_DIR = '/Library/Application Support/ClaudeCode';
 const p = (env: Env, ...parts: string[]) => (env.project ? [join(env.project, ...parts)] : []);
@@ -188,7 +217,33 @@ export const TARGETS: TargetDef[] = [
     candidates: (e) => p(e, 'AGENTS.md'),
   },
 
-  // oh-my-openagent
+  // oh-my-opencode (OpenCode plugin 4.x)
+  {
+    id: 'omoc.user.config',
+    tool: 'omoc',
+    scope: 'user',
+    label: '사용자 설정',
+    kind: 'jsonc',
+    schema: 'omoc',
+    readonly: false,
+    note: 'OpenCode 플러그인 oh-my-opencode(4.x)가 읽는 설정입니다. 저장한 뒤 OpenCode를 다시 시작하면 적용됩니다. 주석은 그대로 보존됩니다.',
+    candidates: (e) => opencodeRoots(e).flatMap(omocCandidates),
+    createAt: (e) => omocNew(e.opencodeConfigDir || opencodeDir(e)),
+  },
+  {
+    id: 'omoc.project.config',
+    tool: 'omoc',
+    scope: 'project',
+    label: '프로젝트 설정 (.opencode)',
+    kind: 'jsonc',
+    schema: 'omoc',
+    readonly: false,
+    note: '이 프로젝트에서만 사용자 설정 위에 덮어씌워집니다. 저장한 뒤 OpenCode를 다시 시작하세요.',
+    candidates: (e) => (e.project ? omocCandidates(join(e.project, '.opencode')) : []),
+    createAt: (e) => omocNew(join(e.project ?? '', '.opencode')),
+  },
+
+  // oh-my-openagent (5.x)
   {
     id: 'omo.user.config',
     tool: 'omo',
@@ -197,7 +252,7 @@ export const TARGETS: TargetDef[] = [
     kind: 'jsonc',
     schema: 'omo',
     readonly: false,
-    note: '주석과 키 순서는 그대로 보존됩니다. OMO_PROFILE로 고른 profiles.<이름> 블록이 공통 설정 위에 덮어씌워집니다.',
+    note: 'OpenCode 플러그인 설정은 [opencode] 블록에 들어갑니다. 주석과 키 순서는 그대로 보존됩니다. OMO_PROFILE로 고른 profiles.<이름> 블록이 공통 설정 위에 덮어씌워집니다.',
     candidates: (e) => [join(e.home, '.omo', 'omo.jsonc'), join(e.home, '.omo', 'omo.json')],
   },
   {
@@ -212,30 +267,23 @@ export const TARGETS: TargetDef[] = [
   },
 ];
 
-/** Old oh-my-opencode / oh-my-openagent files: migrated once into omo.jsonc and no longer read. */
+/** ~/.omo/config.jsonc: an early 5.x file, folded into omo.jsonc once and no longer read. */
 export function legacyOmoPaths(home: string): string[] {
-  const oc = join(home, '.config', 'opencode');
-  return [
-    join(oc, 'oh-my-opencode.json'),
-    join(oc, 'oh-my-opencode.jsonc'),
-    join(oc, 'oh-my-openagent.json'),
-    join(oc, 'oh-my-openagent.jsonc'),
-    join(home, '.omo', 'config.jsonc'),
-  ];
+  return [join(home, '.omo', 'config.jsonc')];
 }
 
 function legacyTargets(env: Env, exists: (p: string) => boolean): Target[] {
   return legacyOmoPaths(env.home)
     .filter(exists)
     .map((path) => ({
-      id: `omo.legacy.${path.split('/').pop()}${path.includes('/.omo/') ? '.omo' : ''}`,
+      id: 'omo.legacy.config.jsonc',
       tool: 'omo' as const,
       scope: 'legacy' as const,
-      label: `구버전: ${path.replace(env.home, '~')}`,
+      label: '구버전: ~/.omo/config.jsonc',
       kind: 'jsonc' as const,
       schema: null,
       readonly: true,
-      note: '구버전 설정 파일입니다. oh-my-openagent가 한 번 omo.jsonc로 옮긴 뒤로는 읽지 않으니, 여기를 고쳐도 적용되지 않습니다. 사용자 설정(omo.jsonc)을 편집하세요.',
+      note: '초기 5.x의 설정 파일입니다. oh-my-openagent가 한 번 omo.jsonc로 옮긴 뒤로는 읽지 않으니, 여기를 고쳐도 적용되지 않습니다. 사용자 설정(omo.jsonc)을 편집하세요.',
       path,
       exists: true,
     }));
@@ -247,8 +295,8 @@ export function resolveTargets(env: Env, exists: (p: string) => boolean = exists
     const cands = def.candidates(env);
     if (!cands.length) continue;
     const found = cands.find(exists);
-    const { candidates: _omit, ...rest } = def;
-    out.push({ ...rest, path: found ?? cands[0], exists: !!found });
+    const { candidates: _omit, createAt, ...rest } = def;
+    out.push({ ...rest, path: found ?? createAt?.(env) ?? cands[0], exists: !!found });
   }
   return [...out, ...legacyTargets(env, exists)];
 }
