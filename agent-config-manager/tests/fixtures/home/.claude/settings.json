@@ -1,0 +1,5 @@
+{
+  "model": "opus",
+  "permissions": { "allow": ["Bash(npm test:*)", "Read"], "deny": ["Bash(rm -rf:*)"] },
+  "env": { "DISABLE_TELEMETRY": "1" }
+}

@@ -47,6 +47,16 @@ npm run package:mac    # out/ 에 arm64·x64 .app 생성 (arm64만: npm run buil
 npm test               # 단위·렌더링 테스트
 ```
 
+## 화면 자동 점검 (Linux·macOS)
+
+실제 앱을 화면 없이 띄워 가짜 홈 폴더(`tests/fixtures/home` 복사본)로 스크린샷을 찍습니다. 진짜 설정 파일은 건드리지 않습니다.
+
+```bash
+npm run shots -- --out /tmp/shots   # 빌드 후 기본 순서로 11장
+```
+
+Linux에서는 Chromium 공유 라이브러리가 필요합니다. 설치 방법은 `scripts/shots.mjs` 맨 위 주석에 있습니다. 매일 2회 이 화면을 보고 서브 에이전트들이 평가·개선하는 루틴이 돌아갑니다: [docs/IMPROVEMENT-ROUTINE.md](docs/IMPROVEMENT-ROUTINE.md), 기록은 [docs/IMPROVEMENTS.md](docs/IMPROVEMENTS.md).
+
 ## 구조
 
 ```
