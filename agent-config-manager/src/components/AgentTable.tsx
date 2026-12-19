@@ -131,8 +131,8 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
                         {open === name ? '닫기' : extra.length ? `자세히 (+${extra.length})` : '자세히'}
                       </button>
                       {isSet && !ro ? (
-                        <button type="button" className="link danger" title="이 항목을 지우고 기본값으로 되돌립니다" onClick={() => (ctx.onSet([...path, name], undefined), setOpen(null))}>
-                          초기화
+                        <button type="button" className="link danger" title="파일에서 이 항목을 지워 기본값으로 되돌립니다 (⌘Z로 되돌리기)" onClick={() => (ctx.onSet([...path, name], undefined), setOpen(null))}>
+                          기본값으로
                         </button>
                       ) : null}
                     </td>

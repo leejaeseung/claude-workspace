@@ -122,8 +122,8 @@ export function Field({ ctx, schema, path, value, label: givenLabel, hint, depth
         ) : null}
         {actions}
         {isSet && !ctx.readonly ? (
-          <button type="button" className="link danger" onClick={(e) => (e.preventDefault(), set(undefined))} title="파일에서 이 키를 지웁니다 (⌘Z로 되돌리기)">
-            삭제
+          <button type="button" className="link danger" onClick={(e) => (e.preventDefault(), set(undefined))} title="파일에서 이 키를 지워 기본값으로 되돌립니다 (⌘Z로 되돌리기)">
+            기본값으로
           </button>
         ) : null}
       </span>

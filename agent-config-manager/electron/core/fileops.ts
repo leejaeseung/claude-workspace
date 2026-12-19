@@ -1,6 +1,6 @@
 // Reading and writing config files safely: conflict check, backup, syntax check, atomic replace.
 import { createHash } from 'node:crypto';
-import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
 import { parse, printParseErrorCode, type ParseError } from 'jsonc-parser';
@@ -8,6 +8,15 @@ import { parse, printParseErrorCode, type ParseError } from 'jsonc-parser';
 import type { Target } from './registry.ts';
 
 const KEEP_BACKUPS = 30;
+
+/**
+ * Backup folder for a target. Project-scoped targets share an id across projects, so their path hash is
+ * part of the folder name; user-scope folders keep their original location.
+ */
+function backupDir(t: Target, backupRoot: string): string {
+  if (t.scope !== 'project') return join(backupRoot, t.tool, t.id);
+  return join(backupRoot, t.tool, `${t.id}-${createHash('sha256').update(dirname(t.path)).digest('hex').slice(0, 8)}`);
+}
 
 export const hashOf = (text: string | null) => (text === null ? 'missing' : createHash('sha256').update(text).digest('hex'));
 
@@ -66,21 +75,24 @@ export async function writeTarget(t: Target, text: string, expectedHash: string,
     throw new WriteError('불러온 뒤에 다른 프로그램이 이 파일을 바꿨습니다. 다시 불러온 뒤 수정해 주세요.', 'conflict');
   }
 
+  // Write through symlinks (dotfiles managers): replace the real file, keep the link.
+  const real = await realpath(t.path).catch(() => t.path);
+
   let backupPath: string | null = null;
   if (current.text !== null) {
-    const dir = join(backupRoot, t.tool, t.id);
+    const dir = backupDir(t, backupRoot);
     await mkdir(dir, { recursive: true });
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     backupPath = join(dir, `${stamp}-${basename(t.path)}`);
-    await copyFile(t.path, backupPath);
+    await copyFile(real, backupPath);
     await pruneBackups(dir);
   }
 
-  await mkdir(dirname(t.path), { recursive: true });
-  const tmp = join(dirname(t.path), `.${basename(t.path)}.${process.pid}.tmp`);
+  await mkdir(dirname(real), { recursive: true });
+  const tmp = join(dirname(real), `.${basename(real)}.${process.pid}.tmp`);
   try {
-    await writeFile(tmp, text, { mode: await modeOf(t.path) });
-    await rename(tmp, t.path);
+    await writeFile(tmp, text, { mode: await modeOf(real) });
+    await rename(tmp, real);
   } catch (e) {
     await rm(tmp, { force: true });
     throw e;
@@ -103,7 +115,7 @@ async function pruneBackups(dir: string) {
 
 export async function listBackups(t: Target, backupRoot: string): Promise<string[]> {
   try {
-    return (await readdir(join(backupRoot, t.tool, t.id))).sort().reverse();
+    return (await readdir(backupDir(t, backupRoot))).sort().reverse();
   } catch {
     return [];
   }
@@ -114,6 +126,6 @@ export async function restoreBackup(t: Target, name: string, expectedHash: strin
   if (!(await listBackups(t, backupRoot)).includes(name) || name !== basename(name)) {
     throw new WriteError('없는 백업입니다.', 'readonly');
   }
-  const text = await readFile(join(backupRoot, t.tool, t.id, name), 'utf8');
+  const text = await readFile(join(backupDir(t, backupRoot), name), 'utf8');
   return writeTarget(t, text, expectedHash, backupRoot);
 }

@@ -124,3 +124,46 @@ test('syntaxError: comments allowed only in JSONC, line number reported', () => 
   assert.match(syntaxError('{\n // c\n "a": 1\n}', 'json')!, /2번째 줄/);
   assert.equal(syntaxError('# anything', 'markdown'), null);
 });
+
+test('write: saving through a symlink keeps the link and updates the real file', async () => {
+  const { lstat, symlink, mkdtemp, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = await mkdtemp(join(tmpdir(), 'acm-link-'));
+  try {
+    const real = join(dir, 'real.json');
+    const link = join(dir, 'link.json');
+    await writeFile(real, '{"a":1}');
+    await symlink(real, link);
+    const t = { id: 'x.link', tool: 'claude', scope: 'user', kind: 'json', path: link, exists: true, readonly: false } as unknown as Parameters<typeof writeTarget>[0];
+    const r = await readTarget(t);
+    const w = await writeTarget(t, '{"a":2}', r.hash, join(dir, 'bk'));
+    assert.ok((await lstat(link)).isSymbolicLink());
+    assert.equal(await readFile(real, 'utf8'), '{"a":2}');
+    assert.equal(await readFile(w.backupPath!, 'utf8'), '{"a":1}');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('backups: project-scoped targets in different folders do not share a backup list', async () => {
+  const { mkdtemp, rm, mkdir } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = await mkdtemp(join(tmpdir(), 'acm-proj-'));
+  try {
+    const mk = async (n: string) => {
+      await mkdir(join(dir, n), { recursive: true });
+      const path = join(dir, n, 'settings.json');
+      await writeFile(path, '{"n":0}');
+      return { id: 'claude.project.settings', tool: 'claude', scope: 'project', kind: 'json', path, exists: true, readonly: false } as unknown as Parameters<typeof writeTarget>[0];
+    };
+    const a = await mk('a');
+    const b = await mk('b');
+    await writeTarget(a, '{"n":1}', (await readTarget(a)).hash, join(dir, 'bk'));
+    assert.equal((await listBackups(a, join(dir, 'bk'))).length, 1);
+    assert.equal((await listBackups(b, join(dir, 'bk'))).length, 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
