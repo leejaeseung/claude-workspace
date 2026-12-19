@@ -83,7 +83,12 @@ button.link {
   padding: 0 2px;
   color: var(--accent);
 }
+/* Reset links are muted until hovered so a column of red does not read as constant warning. */
 button.link.danger {
+  color: var(--muted);
+}
+button.link.danger:hover:not(:disabled),
+button.link.danger:focus-visible {
   color: var(--error);
 }
 button.icon {
@@ -176,6 +181,8 @@ button.icon {
   gap: 6px;
 }
 .badge {
+  margin-left: 6px;
+  vertical-align: middle;
   font-size: 11px;
   padding: 1px 6px;
   border-radius: 4px;

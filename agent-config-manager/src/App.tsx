@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useRef, useEffect, useMemo, useState } from 'react';
 
 import { TargetView } from './components/TargetView';
 import { api, type Target, type TargetList, type ToolId } from './lib/api';
@@ -48,6 +48,13 @@ export default function App() {
     return ts.find((t) => t.id === selected) ?? TOOLS.flatMap((tool) => ts.filter((t) => t.tool === tool.id && t.exists))[0] ?? ts[0];
   }, [list, selected]);
 
+  // TargetView reports unsaved edits; switching file/project remounts it and would drop them.
+  const dirtyRef = useRef(false);
+  const onDirtyChange = useCallback((d: boolean) => {
+    dirtyRef.current = d;
+  }, []);
+  const confirmLeave = () => !dirtyRef.current || window.confirm('저장하지 않은 변경이 있습니다. 버리고 이동할까요?');
+
   const select = useCallback((id: string, notice: string | null = null) => {
     setSelected(id);
     setFlash(notice);
@@ -55,6 +62,7 @@ export default function App() {
   }, []);
 
   const chooseProject = async (index: number | null | 'pick') => {
+    if (!confirmLeave()) return;
     try {
       if (index === 'pick') await api.pickProject();
       else await api.selectProject(index);
@@ -108,7 +116,7 @@ export default function App() {
                   <div key={scope}>
                     <div className="scope">{SCOPE_LABEL[scope]}</div>
                     {ts.map((t) => (
-                      <button key={t.id} type="button" className={`nav ${target?.id === t.id ? 'on' : ''} ${t.exists ? '' : 'missing'}`} onClick={() => select(t.id)} title={t.path}>
+                      <button key={t.id} type="button" className={`nav ${target?.id === t.id ? 'on' : ''} ${t.exists ? '' : 'missing'}`} onClick={() => (target?.id === t.id || confirmLeave()) && select(t.id)} title={t.path}>
                         <span>{t.label}</span>
                         {t.readonly ? <span className="small">🔒</span> : !t.exists ? <span className="small muted">없음</span> : null}
                       </button>
@@ -131,6 +139,7 @@ export default function App() {
             home={list.home}
             initialNotice={flash}
             onSaved={refresh}
+            onDirtyChange={onDirtyChange}
             onNavigate={(id, notice) => select(id, notice)}
           />
         ) : (

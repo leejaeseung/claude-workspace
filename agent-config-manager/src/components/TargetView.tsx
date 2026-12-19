@@ -41,9 +41,10 @@ interface ViewProps {
   initialNotice?: string | null;
   onSaved: () => void;
   onNavigate: (id: string, notice: string) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function TargetView({ target, targets, home, initialNotice, onSaved, onNavigate }: ViewProps) {
+export function TargetView({ target, targets, home, initialNotice, onSaved, onNavigate, onDirtyChange }: ViewProps) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [text, setText] = useState('');
   const [schema, setSchema] = useState<Schema | null>(null);
@@ -140,6 +141,10 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
 
   const parsed = useMemo(() => (isMarkdown ? { value: null, error: false } : parseLoose(text)), [text, isMarkdown]);
   const dirty = loaded !== null && text !== loaded.base;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
 
   const onSet = useCallback(
     (path: Path, value: unknown) => {
