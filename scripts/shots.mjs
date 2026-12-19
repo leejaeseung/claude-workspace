@@ -1,0 +1,129 @@
+// Launches the real Electron app without a screen (Linux or macOS) against a throwaway copy of
+// tests/fixtures/home and saves screenshots, so the UI can be reviewed without touching real configs.
+//
+//   npm run build && node scripts/shots.mjs --out /tmp/shots            # the built-in tour
+//   node scripts/shots.mjs --out /tmp/shots --steps my-steps.json        # custom steps
+//
+// Steps file: a JSON array of [action, ...args]:
+//   ["nav", "<end of file path, e.g. oh-my-opencode.json>"]  open a file from the sidebar
+//   ["click", "<css/playwright selector>"]   ["text", "<visible text to click>"]
+//   ["fill", "<selector>", "<value>"]  (presses Enter after)   ["scroll", <px>]   ["wait", <ms>]
+//   ["shot", "<name>"]   ["eval", "<js expression>"]  (result printed)
+//
+// Linux needs Chromium's shared libraries. Without root they can be unpacked with
+// `apt-get download <pkgs> && dpkg -x` into a folder named by CHROME_LIBS (default
+// ~/.local/chromelibs/root/usr/lib/x86_64-linux-gnu). A Korean font is copied from SHOTS_FONT_DIR
+// (default ~/.local/chromelibs/root/usr/share/fonts/truetype/nanum) when present.
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const opt = (name, dflt) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] : dflt;
+};
+const out = resolve(opt('out', join(tmpdir(), 'acm-shots')));
+const stepsFile = opt('steps', null);
+
+const TOUR = [
+  ['nav', 'oh-my-opencode.json'],
+  ['shot', '01-omoc-main'],
+  ['scroll', 650],
+  ['shot', '02-omoc-off-lists'],
+  ['scroll', 1400],
+  ['shot', '03-omoc-behaviour'],
+  ['scroll', 0],
+  ['click', "tr:has-text('oracle') button:has-text('자세히')"],
+  ['shot', '04-omoc-agent-detail'],
+  ['text', '전체 설정'],
+  ['shot', '05-omoc-all'],
+  ['text', '원본'],
+  ['shot', '06-omoc-raw'],
+  ['text', '5.x로 옮기기'],
+  ['shot', '07-migrate-dialog'],
+  ['click', ".modal button:has-text('취소')"],
+  ['nav', 'omo.jsonc'],
+  ['shot', '08-omo-empty'],
+  ['nav', '.claude/settings.json'],
+  ['shot', '09-claude-main'],
+  ['nav', '.pi/agent/settings.json'],
+  ['shot', '10-pi-main'],
+  ['click', 'button.primary.add-btn'],
+  ['shot', '11-add-setting-palette'],
+];
+
+const steps = stepsFile ? JSON.parse(readFileSync(stepsFile, 'utf8')) : TOUR;
+
+// playwright-core is a devDependency; it drives Electron and needs no browser download.
+const { _electron } = await import('playwright-core');
+
+const electronBin = join(ROOT, 'node_modules', 'electron', 'dist', process.platform === 'darwin' ? 'Electron.app/Contents/MacOS/Electron' : 'electron');
+if (!existsSync(electronBin)) {
+  console.error(`Electron binary missing (${electronBin}). Run: node node_modules/electron/install.js`);
+  process.exit(1);
+}
+if (!existsSync(join(ROOT, 'dist', 'index.html')) || !existsSync(join(ROOT, 'dist-electron', 'main.cjs'))) {
+  console.error('Build first: npm run build');
+  process.exit(1);
+}
+
+// Fresh fake home each run.
+const home = mkdtempSync(join(tmpdir(), 'acm-home-'));
+cpSync(join(ROOT, 'tests', 'fixtures', 'home'), home, { recursive: true });
+const fontDir = process.env.SHOTS_FONT_DIR ?? join(homedir(), '.local/chromelibs/root/usr/share/fonts/truetype/nanum');
+if (existsSync(fontDir)) {
+  mkdirSync(join(home, '.fonts'), { recursive: true });
+  for (const f of readdirSync(fontDir)) cpSync(join(fontDir, f), join(home, '.fonts', f));
+}
+const libs = process.env.CHROME_LIBS ?? join(homedir(), '.local/chromelibs/root/usr/lib/x86_64-linux-gnu');
+mkdirSync(out, { recursive: true });
+
+const errors = [];
+const app = await _electron.launch({
+  executablePath: electronBin,
+  args: [ROOT, ...(process.platform === 'linux' ? ['--ozone-platform=headless', '--no-sandbox', '--disable-gpu'] : [])],
+  cwd: ROOT,
+  env: { ...process.env, HOME: home, XDG_CONFIG_HOME: '', OPENCODE_CONFIG_DIR: '', ...(existsSync(libs) ? { LD_LIBRARY_PATH: libs } : {}), ELECTRON_DISABLE_SECURITY_WARNINGS: '1' },
+  timeout: 60_000,
+});
+try {
+  const win = await app.firstWindow();
+  win.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text()}`));
+  win.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  await win.setViewportSize({ width: 1280, height: 820 });
+  await win.waitForSelector('.sidebar .nav', { timeout: 20_000 });
+  const shots = [];
+  for (const [action, a, b] of steps) {
+    try {
+      if (action === 'nav') await win.locator(`button.nav[title$="${a}"]`).first().click();
+      else if (action === 'click') await win.locator(a).first().click({ timeout: 5000 });
+      else if (action === 'text') await win.getByText(a, { exact: false }).first().click({ timeout: 5000 });
+      else if (action === 'fill') {
+        const el = win.locator(a).first();
+        await el.fill(String(b), { timeout: 5000 });
+        await el.press('Enter');
+      } else if (action === 'scroll') await win.evaluate((px) => document.querySelector('.target-body')?.scrollTo(0, px), Number(a));
+      else if (action === 'wait') await win.waitForTimeout(Number(a));
+      else if (action === 'eval') console.log(`eval ${a} →`, await win.evaluate(a));
+      else if (action === 'shot') {
+        await win.waitForTimeout(350);
+        const file = join(out, `${a}.png`);
+        await win.screenshot({ path: file });
+        shots.push(file);
+      } else throw new Error(`unknown action ${action}`);
+      if (action !== 'shot' && action !== 'eval') await win.waitForTimeout(250);
+    } catch (e) {
+      errors.push(`step ${JSON.stringify([action, a, b])} failed: ${e.message.split('\n')[0]}`);
+    }
+  }
+  writeFileSync(join(out, 'errors.txt'), errors.join('\n'));
+  console.log(`${shots.length} screenshots in ${out}${errors.length ? `, ${errors.length} problems (see errors.txt)` : ''}`);
+  for (const s of shots) console.log(s);
+  for (const e of errors) console.log(e);
+} finally {
+  await app.close();
+  rmSync(home, { recursive: true, force: true });
+}

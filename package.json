@@ -13,7 +13,8 @@
     "start": "npm run build && electron .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "tsx --test tests/*.test.ts tests/*.test.tsx",
-    "package:mac": "npm run build && node scripts/package-mac.mjs"
+    "package:mac": "npm run build && node scripts/package-mac.mjs",
+    "shots": "npm run build && node scripts/shots.mjs"
   },
   "dependencies": {
     "jsonc-parser": "^3.3.1"
@@ -26,6 +27,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.7.0",
     "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tsx": "^4.23.15",
