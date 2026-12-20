@@ -168,8 +168,8 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
 
   const models = useMemo(() => modelsIn(parsed.value), [parsed.value]);
   const ctx: FieldCtx | null = useMemo(
-    () => (schema ? { root: schema, schemaId: target.schema ?? '', readonly: target.readonly, onSet, onRename, focus, models } : null),
-    [schema, target.schema, target.readonly, onSet, onRename, focus, models],
+    () => (schema ? { root: schema, schemaId: target.schema ?? '', readonly: target.readonly, onSet, onRename, focus, models, data: parsed.value } : null),
+    [schema, target.schema, target.readonly, onSet, onRename, focus, models, parsed.value],
   );
 
   // oh-my-opencode file → its omo.jsonc; omo.jsonc → the oh-my-opencode file it can import from.

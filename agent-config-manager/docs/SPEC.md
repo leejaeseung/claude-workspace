@@ -36,7 +36,7 @@ AI 코딩 에이전트(oh-my-opencode, oh-my-openagent, Claude Code, pi)의 설�
 | F12 | 권한 규칙 도우미 | 도구와 대상을 고르면 Claude Code 권한 규칙 문자열을 만들어 줍니다 |
 | F13 | 실행 취소 | 폼 편집을 ⌘Z / ⇧⌘Z로 되돌립니다(200단계). 원본 탭에서 연속으로 타이핑한 내용은 한 단계로 묶습니다 |
 | F14 | 에이전트·카테고리 표 | oh-my-opencode와 omo.jsonc의 agents·categories를 한 줄에 하나씩 보여 주고 모델·추론·온도·켜기/끄기를 바로 고칩니다. 기본 에이전트에는 역할을 한국어로 붙이고, 파일에 쓴 모델을 자동 완성으로 제안합니다 |
-| F15 | 끄기 목록 | disabled_hooks·disabled_mcps·disabled_agents·disabled_skills를 업스트림 이름 목록의 체크박스로 보여 줍니다. 긴 목록은 꺼진 항목만 보이고 필요할 때 펼쳐 검색합니다 |
+| F15 | 끄기 목록 | disabled_hooks·disabled_mcps·disabled_agents·disabled_skills를 업스트림 이름 목록의 체크박스로 보여 줍니다. 긴 목록은 꺼진 항목만 보이고 필요할 때 펼쳐 검색합니다. omo.jsonc 공통·[native]의 disabled_agents는 5.x 에이전트 이름을 보여 주고, 에이전트 표는 disabled_agents에 든 행에 "목록 꺼짐"을 표시합니다 |
 | F16 | 5.x로 옮기기 | oh-my-opencode 설정을 omo.jsonc의 `[opencode]`로 옮깁니다. 아래 4.1절 |
 | F17 | 읽기 쉬운 화면 | 이름·설명은 왼쪽, 입력은 오른쪽 두 칸 배치. 값이 있는 설정은 파란 줄과 "설정됨" 표시. 영어 스키마 설명은 한 줄로 줄이거나 ? 버튼 뒤로 숨깁니다. 마지막으로 연 파일을 기억합니다 |
 

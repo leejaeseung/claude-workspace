@@ -4,6 +4,7 @@ import { modelHint } from '../lib/models';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 
 import type { Path } from '../lib/jsonc';
+import { getAt } from '../lib/jsonc';
 import { knownNames } from '../lib/omoc';
 import { resolve, schemaAt, type Schema } from '../lib/schema';
 import { Field, type FieldCtx } from './Field';
@@ -37,6 +38,9 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
   const unconfigured = Object.keys(known).filter((n) => !(n in obj));
   const rows = showAll ? [...configured, ...unconfigured] : configured;
   const ro = ctx.readonly;
+  // `disabled_agents` next to this table also turns agents off; the row toggle only writes `disable`.
+  const listed = kind === 'agents' ? getAt(ctx.data, [...path.slice(0, -1), 'disabled_agents']) : undefined;
+  const offByList = new Set(Array.isArray(listed) ? listed.filter((x): x is string => typeof x === 'string') : []);
 
   // Focus from "설정 추가" or a search: open that row.
   const focusName = ctx.focus && ctx.focus.length > path.length && path.every((k, i) => ctx.focus![i] === k) ? String(ctx.focus[path.length]) : null;
@@ -98,6 +102,7 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
               const rOptions = enumOf(props[rKey], ctx.root);
               const extra = Object.keys(entry).filter((k) => !['model', rKey, 'temperature', 'disable'].includes(k));
               const disabled = entry.disable === true;
+              const listedOff = offByList.has(name);
               return (
                 <Fragment key={name}>
                   <tr className={`${isSet ? 'set' : 'unset'} ${disabled ? 'off' : ''} ${open === name ? 'open' : ''}`}>
@@ -126,6 +131,11 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
                       <button type="button" className={`toggle ${disabled ? '' : 'on'}`} disabled={ro} title={disabled ? '꺼져 있습니다 (disable: true)' : '켜져 있습니다'} onClick={() => setField(name, 'disable', disabled ? undefined : true)}>
                         {disabled ? '끔' : '켬'}
                       </button>
+                      {listedOff ? (
+                        <div className="muted listed-off" title="끄기 그룹의 '끈 에이전트'(disabled_agents)에도 들어 있습니다. 그 목록에서 빼야 다시 켜집니다">
+                          {disabled ? '목록도 꺼짐' : '목록 꺼짐'}
+                        </div>
+                      ) : null}
                     </td>
                     <td className="actions">
                       <button type="button" className="link" onClick={() => setOpen(open === name ? null : name)}>

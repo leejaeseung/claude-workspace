@@ -826,3 +826,5 @@ button.toggle.on {
   border-color: #d9a400;
   box-shadow: 0 0 0 1px #d9a40055;
 }
+
+.listed-off { font-size: 10px; word-break: keep-all; margin-top: 2px; width: 46px; line-height: 1.2; white-space: normal; color: var(--warn, #b45309); }

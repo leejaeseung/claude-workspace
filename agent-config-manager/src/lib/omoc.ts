@@ -278,3 +278,11 @@ export function knownNames(schemaId: string, path: (string | number)[], kind: 'a
   if (schemaId === 'omo' && harness !== '[opencode]') return NATIVE_AGENTS;
   return AGENTS;
 }
+
+/** Checkbox options for a `disabled_*` list at `path`; omo.jsonc's shared base and [native] use the 5.x engine's agents. */
+export function offListFor(schemaId: string, path: (string | number)[]): string[] | undefined {
+  if (schemaId !== 'omo' && schemaId !== 'omoc') return undefined;
+  const key = String(path[path.length - 1]);
+  if (schemaId === 'omo' && key === 'disabled_agents' && !path.includes('[opencode]')) return Object.keys(NATIVE_AGENTS);
+  return OFF_LISTS[schemaId][key];
+}

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { MAP_KEY_SUGGESTIONS } from '../lib/curated';
 import { copyName, isSecretKey, type Path } from '../lib/jsonc';
-import { labelFor, OFF_LISTS, tableKind } from '../lib/omoc';
+import { labelFor, offListFor, tableKind } from '../lib/omoc';
 import { buildRule, isPermissionList, MAP_PRESETS, RULE_TOOLS } from '../lib/presets';
 import { defaultOf, describe, mismatch, resolve, widgetFor, type Schema, type Widget } from '../lib/schema';
 import { AgentTable } from './AgentTable';
@@ -19,6 +19,8 @@ export interface FieldCtx {
   focus?: Path | null;
   /** Model ids used anywhere in the file, suggested in model inputs. */
   models?: string[];
+  /** Parsed file content, for settings that depend on a sibling (agent off switches). */
+  data?: unknown;
 }
 
 interface Props {
@@ -205,7 +207,7 @@ function Editor({ ctx, w, schema, path, value, set, depth }: EditorProps) {
     case 'enum':
       return <EnumInput w={w} value={value} set={set} readonly={ro} />;
     case 'list': {
-      const off = (ctx.schemaId === 'omo' || ctx.schemaId === 'omoc') && !w.options?.length ? OFF_LISTS[ctx.schemaId][String(keyOf(path))] : undefined;
+      const off = !w.options?.length ? offListFor(ctx.schemaId, path) : undefined;
       return <ListInput options={w.options ?? off} offList={String(keyOf(path)).startsWith('disabled_')} value={value} set={set} readonly={ro} ruleBuilder={isPermissionList(ctx.schemaId, path)} />;
     }
     case 'map':

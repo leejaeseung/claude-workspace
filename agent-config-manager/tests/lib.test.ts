@@ -80,3 +80,15 @@ test('modelHint warns softly about odd model ids', () => {
   assert.equal(modelHint('google/gemini-3-pro', known), null);
   assert.equal(modelHint('openai/gpt-5.1', known), null);
 });
+
+import { offListFor } from '../src/lib/omoc.ts';
+
+test('offListFor: omo.jsonc shared base and [native] list 5.x agents, [opencode] and omoc list 4.x agents', () => {
+  assert.ok(offListFor('omo', ['disabled_agents'])?.includes('plan-consultant'));
+  assert.ok(offListFor('omo', ['[native]', 'disabled_agents'])?.includes('plan-reviewer'));
+  assert.ok(!offListFor('omo', ['disabled_agents'])?.includes('metis'));
+  assert.ok(offListFor('omo', ['[opencode]', 'disabled_agents'])?.includes('metis'));
+  assert.ok(offListFor('omoc', ['disabled_agents'])?.includes('momus'));
+  assert.ok(offListFor('omo', ['disabled_hooks'])?.length);
+  assert.equal(offListFor('claude', ['disabled_agents']), undefined);
+});

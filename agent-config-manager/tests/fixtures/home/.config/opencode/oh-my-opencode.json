@@ -12,6 +12,7 @@
     "visual-engineering": { "model": "google/gemini-3-pro", "temperature": 0.7 },
     "quick": { "model": "anthropic/claude-haiku-4-5" }
   },
+  "disabled_agents": ["oracle"],
   "disabled_hooks": ["comment-checker", "startup-toast"],
   "disabled_mcps": ["websearch_exa"],
   "background_task": { "defaultConcurrency": 3 },

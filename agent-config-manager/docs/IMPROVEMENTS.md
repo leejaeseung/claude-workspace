@@ -19,6 +19,7 @@
 - [med·M] 헤더 세로 공간(약 195px)과 5.x 배너 축약 — visual-design, 2026-12-20
 - [med·S] 창 닫기/Cmd+Q 때 저장 안 한 편집 보호. 렌더러 beforeunload는 Electron에서 조용히 닫기를 막으므로 main의 will-prevent-unload + dialog로 구현 — safety, 2026-12-20
 - [med·S] .json 형식 oh-my-opencode 파일에 주석이 있으면 저장 거부(업스트림 허용 여부 확인 필요) — safety, 2026-12-20
+- [low·S] profiles 아래 [opencode] 경로의 disabled_agents 판정은 path.includes로 고쳤으나 화면 확인은 못 함 — 검증자 B, 2026-12-20 21:53
 - [med·S] 카테고리 이름 추가 시 내장 이름 제안·검증 없음 — omoc-power, 2026-12-20
 - [low·S] 사이드바 "없음" 라벨이 선택 상태에서 대비 낮음 — visual-design, 2026-12-20
 - [low·S] 프로젝트 전환 시 user 범위 편집은 유지되는데 경고 문구는 "버리고"라고 함 — 검증자 B, 2026-12-20
@@ -29,8 +30,9 @@
 - [med·M] 에이전트 상세에 fallback_models·variant·prompt_append 상단 고정 — omoc-power, 2026-12-20
 - [low·S] 읽기 전용에서 "미설정" 선택 표시가 흐림(opacity 겹침) — 검증자 B, 2026-12-20
 - [low·S] 리눅스에서는 사이드바 🔒 이모지가 글꼴이 없어 네모로 보임(Mac은 정상). 글자 아이콘으로 바꿀지 검토 — 2026-12-19 수동 점검
+- [med·S] 5.x omo.jsonc 화면(공통/[native]의 disabled_agents 체크박스)은 스크린샷 TOUR에 없어 눈으로 확인 못 함 — 검증자 A, 2026-12-20 21:53
 - [med·S] 백업은 검증한 `current.text`가 아니라 `copyFile`로 다시 읽음(TOCTOU), 30개 순환으로 최초 원본 소실(.orig 보관 검토), 문법이 깨진 백업은 복원 거부, EACCES 등 영어 오류 그대로 노출 — safety, 2026-12-20(밤)
-- [med·S] 에이전트 끄기가 두 곳(`agents.X.disable` 표 토글 vs `disabled_agents` 체크박스)이라 서로 반영되지 않음 — omoc-power, 2026-12-20(밤)
+- [low·S] 에이전트 끄기: 표 토글이 목록(disabled_agents)과 여전히 별개 값(표시만 추가). 공통 기본의 최상위 목록은 [native]/[opencode] 표에 반영 안 됨, 체크박스 쪽 역방향 표시·업스트림 우선순위 확인 필요 — 검증자 B, 2026-12-20 21:53
 - [low·S] 모델 칸에 fallback 개수 배지, 훅 칩에도 "목록에 없음" 규칙 적용 — omoc-power, 2026-12-20(밤)
 - [low·S] 사이드바 도구 그룹 구분선, 보조 글자 대비·크기 상향, `disabled*` 키 한글 라벨 — visual-design, 2026-12-20(밤)
 - [low·S] 에이전트 상세 카드 맨 위 "기본값으로" 범위 표기 보완 — 검증자 A, 2026-12-20(밤)
@@ -47,6 +49,16 @@ product 평가자 등이 제안한 새 기능입니다. 테마 1(새 기능) 실
 - [med·L] 프로필(프리셋) 저장·전환: 에이전트 모델 조합을 이름 붙여 저장 — 2026-12-20
 
 ## 실행 기록
+
+### 2026-12-20 21:53 KST (자동)
+
+- 테마: 2 oh-my-opencode 심화. 평가 5명 평균 ≈3.7 (가독 4.0, 찾기 3.0, 편집 3.6, 안전 3.7, omoc 3.9). 검증 A(시각) 3/4/3/4/4 → 모델 칸 축소 회귀를 고친 뒤 재검증은 하지 않고 메인 에이전트가 화면으로 직접 확인. 검증 B(코드) 정확성 4, 회귀 안전 4. 둘 다 "나아짐"(≈3.8).
+- 고친 것:
+  1. 에이전트 끄기 두 곳 불일치 표시: 표 '사용' 칸에 disabled_agents에도 들어 있으면 "목록 꺼짐/목록도 꺼짐" 작은 글씨+툴팁 — 일부 해결 (omoc-power, newcomer, visual-design, safety, product). 처음 문구가 길어 모델 칸이 줄어 ID가 잘렸고(검증자 A) 문구를 줄여 해결.
+  2. 5.x omo.jsonc 공통/[native]의 disabled_agents 체크박스가 4.x 에이전트(metis·momus)를 보이던 것을 5.x 목록(plan-consultant·plan-reviewer)으로 — 해결 (safety). `offListFor` 추가+테스트.
+- 고르지 않음: fallback_models·variant·prompt_append 상단 고정(omoc-power high, visual, M), 모델 일괄 교체·프로필·설정 검색·진단(product, M~L), 사이드바 위계(visual high, M).
+- 테스트 36개, 타입 검사, 빌드 통과, 화면 13장 오류 없음(픽스처에 disabled_agents 추가). 디스크 여유 약 500MB.
+- 남은 과제 변화: 끄기 항목을 축소 갱신, 새 항목 2건 추가.
 
 ### 2026-12-20 21:31 KST (자동)
 
