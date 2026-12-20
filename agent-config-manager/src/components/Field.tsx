@@ -192,7 +192,7 @@ function Editor({ ctx, w, schema, path, value, set, depth }: EditorProps) {
             ['켜기', true],
             ['끄기', false],
           ].map(([lbl, v]) => (
-            <button key={String(lbl)} type="button" disabled={ro} className={value === v ? 'on' : ''} onClick={() => set(v)}>
+            <button key={String(lbl)} type="button" disabled={ro} className={value === v ? (v === undefined ? 'on unset' : 'on') : ''} onClick={() => set(v)}>
               {lbl as string}
             </button>
           ))}
