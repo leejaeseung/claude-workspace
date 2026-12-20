@@ -92,7 +92,7 @@ export function MigrateDialog({ source, dest, home, onClose, onDone }: Props) {
                   <input type="checkbox" checked={includeAgents} onChange={(e) => setIncludeAgents(e.target.checked)} />
                   <span>
                     <strong>에이전트·카테고리 모델 설정도 옮기기</strong>
-                    <div className="hint">5.x 공식 자동 마이그레이션은 agents·categories를 옮기지 않습니다. 5.x 문서는 OpenCode용 에이전트 설정을 <code>[opencode].agents</code>에 두므로, 켜 두면 그 자리로 옮깁니다.</div>
+                    <div className="hint">업스트림 자동 마이그레이션은 agents·categories를 옮기지 않는 것으로 알려져 있습니다. 켜면 이 앱이 5.x 문서를 근거로 <code>[opencode].agents</code>에 복사하지만, 이는 이 앱의 추정이라 5.x가 무시할 수도 있습니다. 이 앱은 원래 파일을 지우지 않습니다.</div>
                   </span>
                 </label>
               ) : null}
