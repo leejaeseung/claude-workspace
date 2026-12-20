@@ -93,7 +93,7 @@ const app = await _electron.launch({
   executablePath: electronBin,
   args: [ROOT, ...(process.platform === 'linux' ? ['--ozone-platform=headless', '--no-sandbox', '--disable-gpu'] : [])],
   cwd: ROOT,
-  env: { ...process.env, HOME: home, XDG_CONFIG_HOME: '', OPENCODE_CONFIG_DIR: '', ...(existsSync(libs) ? { LD_LIBRARY_PATH: libs } : {}), ELECTRON_DISABLE_SECURITY_WARNINGS: '1' },
+  env: { ...process.env, HOME: home, XDG_CONFIG_HOME: '', OPENCODE_CONFIG_DIR: '', ...(existsSync(libs) ? { LD_LIBRARY_PATH: libs } : {}), ELECTRON_DISABLE_SECURITY_WARNINGS: '1', ACM_NO_CLOSE_GUARD: '1' },
   timeout: 60_000,
 });
 try {

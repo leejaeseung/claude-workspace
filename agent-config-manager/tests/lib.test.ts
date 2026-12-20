@@ -92,3 +92,19 @@ test('offListFor: omo.jsonc shared base and [native] list 5.x agents, [opencode]
   assert.ok(offListFor('omo', ['disabled_hooks'])?.length);
   assert.equal(offListFor('claude', ['disabled_agents']), undefined);
 });
+
+import { closeAction } from '../electron/core/closeguard.ts';
+import { backupLabel, backupTime } from '../src/lib/backups.ts';
+
+test('closeAction: clean or forced closes, dirty asks once', () => {
+  assert.equal(closeAction({ dirty: false, forced: false, asking: false }), 'close');
+  assert.equal(closeAction({ dirty: true, forced: true, asking: false }), 'close');
+  assert.equal(closeAction({ dirty: true, forced: false, asking: false }), 'ask');
+  assert.equal(closeAction({ dirty: true, forced: false, asking: true }), 'block');
+});
+
+test('backupTime: parses the UTC stamp in backup names, falls back to the raw name', () => {
+  assert.equal(backupTime('2026-12-20T09-34-12-345Z-oh-my-opencode.json')?.toISOString(), '2026-12-20T09:34:12.345Z');
+  assert.equal(backupLabel('weird-name.json'), 'weird-name.json');
+  assert.match(backupLabel('2026-12-20T09-34-12-345Z-a.json'), /^2026-12-20 \d\d:34$|^2026-12-2[01] \d\d:\d\d$/);
+});

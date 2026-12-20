@@ -52,6 +52,7 @@ export default function App() {
   const dirtyRef = useRef(false);
   const onDirtyChange = useCallback((d: boolean) => {
     dirtyRef.current = d;
+    window.acm?.setDirty?.(d); // lets the main process ask before the window closes
   }, []);
   const confirmLeave = () => !dirtyRef.current || window.confirm('저장하지 않은 변경이 있습니다. 버리고 이동할까요?');
 

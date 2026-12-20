@@ -1,6 +1,6 @@
 // Reading and writing config files safely: conflict check, backup, syntax check, atomic replace.
 import { createHash } from 'node:crypto';
-import { copyFile, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
 import { parse, printParseErrorCode, type ParseError } from 'jsonc-parser';
@@ -38,10 +38,31 @@ export async function readTarget(t: Target): Promise<ReadResult> {
 export class WriteError extends Error {
   constructor(
     message: string,
-    readonly code: 'readonly' | 'conflict' | 'syntax',
+    readonly code: 'readonly' | 'conflict' | 'syntax' | 'missing',
   ) {
     super(message);
   }
+}
+
+/** Turns a Node file-system error into a Korean message (original code kept in parentheses). Other errors pass through. */
+export function koreanFsError(e: unknown): string {
+  const code = (e as NodeJS.ErrnoException | null)?.code;
+  const path = (e as NodeJS.ErrnoException | null)?.path;
+  const where = path ? ` (${path})` : '';
+  const text: Record<string, string> = {
+    EACCES: '권한이 없어 파일에 접근하지 못했습니다',
+    EPERM: '권한이 없어 작업하지 못했습니다',
+    ENOSPC: '디스크 공간이 부족합니다',
+    EROFS: '읽기 전용 위치라 쓸 수 없습니다',
+    EISDIR: '파일이 아니라 폴더입니다',
+    ENOTDIR: '경로 중간이 폴더가 아닙니다',
+    ENOENT: '파일이나 폴더를 찾을 수 없습니다',
+    EBUSY: '다른 프로그램이 사용 중이라 작업하지 못했습니다',
+    EMFILE: '열린 파일이 너무 많습니다',
+    ELOOP: '심볼릭 링크가 순환합니다',
+  };
+  if (typeof code === 'string' && text[code]) return `${text[code]}${where} [${code}]`;
+  return e instanceof Error ? e.message : String(e);
 }
 
 /** Returns a Korean message for the first JSONC syntax error, or null. */
@@ -81,10 +102,18 @@ export async function writeTarget(t: Target, text: string, expectedHash: string,
   let backupPath: string | null = null;
   if (current.text !== null) {
     const dir = backupDir(t, backupRoot);
-    await mkdir(dir, { recursive: true });
+    // Backups may contain API keys: owner-only.
+    await mkdir(dir, { recursive: true, mode: 0o700 });
+    await chmod(dir, 0o700).catch(() => {}); // also tighten a folder created by an older version
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     backupPath = join(dir, `${stamp}-${basename(t.path)}`);
-    await copyFile(real, backupPath);
+    // Back up the exact bytes that were checked against expectedHash (re-read once, then verified),
+    // so a change between the check and the copy can't slip into the backup.
+    const bytes = await readFile(real);
+    if (hashOf(bytes.toString('utf8')) !== current.hash) {
+      throw new WriteError('저장하는 사이에 다른 프로그램이 이 파일을 바꿨습니다. 다시 불러온 뒤 시도하세요.', 'conflict');
+    }
+    await writeFile(backupPath, bytes, { mode: 0o600 });
     await pruneBackups(dir);
   }
 
@@ -124,7 +153,7 @@ export async function listBackups(t: Target, backupRoot: string): Promise<string
 /** Restores a backup (by file name from listBackups) through the same safe write path. */
 export async function restoreBackup(t: Target, name: string, expectedHash: string, backupRoot: string): Promise<WriteResult> {
   if (!(await listBackups(t, backupRoot)).includes(name) || name !== basename(name)) {
-    throw new WriteError('없는 백업입니다.', 'readonly');
+    throw new WriteError('없는 백업입니다.', 'missing');
   }
   const text = await readFile(join(backupDir(t, backupRoot), name), 'utf8');
   return writeTarget(t, text, expectedHash, backupRoot);

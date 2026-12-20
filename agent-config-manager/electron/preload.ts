@@ -4,6 +4,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 const call = (channel: string, ...args: unknown[]) => ipcRenderer.invoke(channel, ...args);
 
 contextBridge.exposeInMainWorld('acm', {
+  setDirty: (dirty: boolean) => ipcRenderer.send('app:dirty', dirty),
   listTargets: () => call('targets:list'),
   read: (id: string) => call('target:read', id),
   write: (id: string, text: string, expectedHash: string) => call('target:write', id, text, expectedHash),

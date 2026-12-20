@@ -27,6 +27,7 @@ export interface TargetList {
 type Result<T> = { ok: true; value: T } | { ok: false; error: string; code?: string };
 
 interface Bridge {
+  setDirty?(dirty: boolean): void;
   listTargets(): Promise<Result<TargetList>>;
   read(id: string): Promise<Result<{ target: Target; text: string | null; hash: string }>>;
   write(id: string, text: string, expectedHash: string): Promise<Result<{ hash: string; backupPath: string | null }>>;

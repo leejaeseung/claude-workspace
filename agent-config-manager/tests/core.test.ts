@@ -167,3 +167,41 @@ test('backups: project-scoped targets in different folders do not share a backup
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('koreanFsError: maps errno codes to Korean, keeps the code, passes other errors through', async () => {
+  const { koreanFsError } = await import('../electron/core/fileops.ts');
+  const e = Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES', path: '/x/y.json' });
+  const msg = koreanFsError(e);
+  assert.match(msg, /권한이 없어/);
+  assert.match(msg, /\/x\/y\.json/);
+  assert.match(msg, /\[EACCES\]/);
+  assert.match(koreanFsError(Object.assign(new Error('x'), { code: 'ENOSPC' })), /디스크 공간/);
+  assert.equal(koreanFsError(new Error('plain')), 'plain');
+});
+
+test('restore: unknown backup name is reported as missing, not readonly', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'acm-'));
+  try {
+    const t = { id: 'x', tool: 'omoc', scope: 'user', label: 'x', kind: 'jsonc', schema: null, readonly: false, path: join(dir, 'a.jsonc'), exists: false } as never;
+    await assert.rejects(restoreBackup(t, 'nope', hashOf(null), join(dir, 'bk')), (e: WriteError) => e.code === 'missing');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('write: backup holds the exact old content and is owner-only', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'acm-'));
+  try {
+    const path = join(dir, 'a.jsonc');
+    const old = '\uFEFF{ "k": 1 } // keep\r\n';
+    await writeFile(path, old);
+    const t = { id: 'x', tool: 'omoc', scope: 'user', label: 'x', kind: 'jsonc', schema: null, readonly: false, path, exists: true } as never;
+    const cur = await readTarget(t);
+    const r = await writeTarget(t, '{ "k": 2 }', cur.hash, join(dir, 'bk'));
+    assert.equal(await readFile(r.backupPath!, 'utf8'), old);
+    const { stat } = await import('node:fs/promises');
+    assert.equal((await stat(r.backupPath!)).mode & 0o077, 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

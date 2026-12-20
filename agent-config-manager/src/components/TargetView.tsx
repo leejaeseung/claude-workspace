@@ -8,6 +8,7 @@ import { loadSchema } from '../lib/schemas';
 import { AddSettingDialog } from './AddSettingDialog';
 import { Field, initialFor, type FieldCtx } from './Field';
 import { MigrateDialog } from './MigrateDialog';
+import { backupLabel } from '../lib/backups';
 
 type Tab = 'main' | 'all' | 'raw';
 
@@ -242,7 +243,7 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
   };
 
   const restore = async (name: string) => {
-    if (!loaded || !confirm(`${name} 백업으로 되돌릴까요? 지금 내용도 백업됩니다.`)) return;
+    if (!loaded || !confirm(`${backupLabel(name)} 백업으로 되돌릴까요?\n\n대상: ${target.path}\n지금 내용은 새 백업으로 남습니다.`)) return;
     try {
       await api.restore(target.id, name, loaded.hash);
       await reload();
@@ -328,10 +329,11 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
               닫기
             </button>
           </div>
+          <div className="muted small">백업에는 API 키 등 비밀 값이 들어 있을 수 있습니다. 백업 폴더는 본인만 읽을 수 있게 만들어집니다.</div>
           {backups.length === 0 ? <div className="muted">아직 백업이 없습니다. 저장할 때마다 만들어집니다.</div> : null}
           {backups.map((b) => (
             <div key={b} className="list-row">
-              <code>{b}</code>
+              <code title={b}>{backupLabel(b)}</code>
               <button type="button" className="link" disabled={dirty} title={dirty ? '저장하지 않은 변경을 먼저 저장하거나 되돌리세요' : ''} onClick={() => restore(b)}>
                 이 백업으로 되돌리기
               </button>
