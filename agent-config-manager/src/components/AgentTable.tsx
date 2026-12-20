@@ -1,5 +1,6 @@
 // agents / categories of oh-my-opencode and omo.jsonc as one table: a row per agent with the
 // settings people change most (model, reasoning, temperature, on/off). "자세히" opens every field.
+import { modelHint } from '../lib/models';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 
 import type { Path } from '../lib/jsonc';
@@ -105,7 +106,7 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
                       {known[name] ? <div className="role">{known[name]}</div> : null}
                     </td>
                     <td>
-                      <CellText value={entry.model} placeholder="기본 모델" listId={listId} readonly={ro} onCommit={(v) => setField(name, 'model', v)} />
+                      <CellText value={entry.model} placeholder="기본 모델" listId={listId} known={ctx.models} readonly={ro} onCommit={(v) => setField(name, 'model', v)} />
                     </td>
                     <td>
                       <select className="input cell" disabled={ro} value={typeof entry[rKey] === 'string' ? (entry[rKey] as string) : ''} onChange={(e) => setField(name, rKey, e.target.value || undefined)}>
@@ -169,7 +170,7 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
   );
 }
 
-function CellText({ value, placeholder, listId, readonly, onCommit }: { value: unknown; placeholder: string; listId: string; readonly: boolean; onCommit: (v: string | undefined) => void }) {
+function CellText({ value, placeholder, listId, known, readonly, onCommit }: { value: unknown; placeholder: string; listId: string; known?: string[]; readonly: boolean; onCommit: (v: string | undefined) => void }) {
   const cur = typeof value === 'string' ? value : '';
   const [draft, setDraft] = useState(cur);
   useEffect(() => setDraft(cur), [cur]);
@@ -178,9 +179,12 @@ function CellText({ value, placeholder, listId, readonly, onCommit }: { value: u
     if (t === cur) return;
     onCommit(t || undefined);
   };
+  // Hint only (border + tooltip, so the column stays as wide as before); never blocks saving.
+  const hint = known ? modelHint(cur, known.filter((k) => k !== cur)) : null;
   return (
     <input
-      className="input cell code"
+      className={`input cell code${hint ? ' warn' : ''}`}
+      title={hint ?? undefined}
       value={draft}
       list={listId}
       placeholder={placeholder}

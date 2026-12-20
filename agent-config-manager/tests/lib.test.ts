@@ -67,3 +67,16 @@ test('lineDiff and secret detection', () => {
   assert.ok(isSecretKey('ANTHROPIC_API_KEY', ['env', 'ANTHROPIC_API_KEY']));
   assert.ok(!isSecretKey('model'));
 });
+
+import { modelHint } from '../src/lib/models.ts';
+
+test('modelHint warns softly about odd model ids', () => {
+  const known = ['anthropic/claude-opus-4-5', 'openai/gpt-5'];
+  assert.equal(modelHint('', known), null);
+  assert.equal(modelHint('anthropic/claude-opus-4-5', known), null);
+  assert.match(modelHint('claude-opus', known)!, /provider\/model/);
+  assert.match(modelHint('anthropic/claude-opsu-4-5', known)!, /claude-opus-4-5/);
+  assert.match(modelHint('openai/gpt 5', known)!, /공백/);
+  assert.equal(modelHint('google/gemini-3-pro', known), null);
+  assert.equal(modelHint('openai/gpt-5.1', known), null);
+});

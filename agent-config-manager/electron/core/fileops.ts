@@ -72,7 +72,7 @@ export async function writeTarget(t: Target, text: string, expectedHash: string,
 
   const current = await readTarget(t);
   if (current.hash !== expectedHash) {
-    throw new WriteError('불러온 뒤에 다른 프로그램이 이 파일을 바꿨습니다. 다시 불러온 뒤 수정해 주세요.', 'conflict');
+    throw new WriteError('불러온 뒤에 다른 프로그램이 이 파일을 바꿨습니다. 다시 불러오면 지금 편집한 내용은 사라지니, 필요하면 먼저 원본 탭에서 복사해 두세요.', 'conflict');
   }
 
   // Write through symlinks (dotfiles managers): replace the real file, keep the link.

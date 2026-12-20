@@ -303,7 +303,14 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
       {error ? (
         <div className="banner error">
           {error}{' '}
-          <button type="button" className="link" onClick={reload}>
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              if (dirty && !confirm('다시 불러오면 지금 편집한 내용이 사라집니다. 계속할까요?')) return;
+              reload();
+            }}
+          >
             다시 불러오기
           </button>
         </div>

@@ -8,6 +8,7 @@
 //   ["nav", "<end of file path, e.g. oh-my-opencode.json>"]  open a file from the sidebar
 //   ["click", "<css/playwright selector>"]   ["text", "<visible text to click>"]
 //   ["fill", "<selector>", "<value>"]  (presses Enter after)   ["scroll", <px>]   ["wait", <ms>]
+//   ["key", "<key, e.g. Escape>"]
 //   ["shot", "<name>"]   ["eval", "<js expression>"]  (result printed)
 //
 // Linux needs Chromium's shared libraries. Without root they can be unpacked with
@@ -53,6 +54,12 @@ const TOUR = [
   ['shot', '10-pi-main'],
   ['click', 'button.primary.add-btn'],
   ['shot', '11-add-setting-palette'],
+  // Model id hint: a typo close to another model in the file gets an amber border + tooltip.
+  ['key', 'Escape'],
+  ['nav', 'oh-my-opencode.json'],
+  ['fill', "tr:has-text('explore') input.cell", 'google/gemini-3-prp'],
+  ['eval', `document.querySelector("tr:has(strong) input.cell.warn")?.title ?? 'NO WARNING'`],
+  ['shot', '12-model-hint'],
 ];
 
 const steps = stepsFile ? JSON.parse(readFileSync(stepsFile, 'utf8')) : TOUR;
@@ -106,6 +113,7 @@ try {
         await el.fill(String(b), { timeout: 5000 });
         await el.press('Enter');
       } else if (action === 'scroll') await win.evaluate((px) => document.querySelector('.target-body')?.scrollTo(0, px), Number(a));
+      else if (action === 'key') await win.keyboard.press(String(a));
       else if (action === 'wait') await win.waitForTimeout(Number(a));
       else if (action === 'eval') console.log(`eval ${a} →`, await win.evaluate(a));
       else if (action === 'shot') {
