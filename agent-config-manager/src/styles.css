@@ -609,6 +609,7 @@ details.field.focused > summary {
 }
 .palette-list {
   overflow-y: auto;
+  overflow-x: hidden;
   flex: 1;
   margin-bottom: 8px;
 }
@@ -633,6 +634,8 @@ details.field.focused > summary {
   align-items: center;
 }
 .palette-desc {
+  text-align: left;
+  overflow-wrap: anywhere;
   color: var(--muted);
   font-size: 12px;
 }

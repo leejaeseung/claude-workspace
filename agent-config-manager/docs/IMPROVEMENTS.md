@@ -13,7 +13,10 @@
 - [med·S] 충돌 문구("원본 탭에서 복사")와 실제 화면 흐름 불일치, "내 편집 복사" 버튼 — safety, 2026-12-21
 - [med·S] 마이그레이션 대화상자 노란 박스 접기·요약 — visual-design·newcomer, 2026-12-21
 - [med·S] oracle이 disabled_agents에 있어도 사용 칩이 "켬"(칩 자체를 꺼짐 표시) — omoc-power, 2026-12-21
-- [med·M] 프로젝트 폴더를 고르는 기능이 네이티브 대화상자뿐이라 화면 자동 점검(scripts/shots.mjs)으로 프로젝트 범위 화면을 볼 수 없음 — 2026-12-19 수동 점검
+- [high·S] 프로젝트 선택 시 폴더 존재·쓰기 가능 점검, 새 파일(.claude/settings.json 등) 처음 만들 때 확인창(팀 공유 파일 안내) — safety, 2026-12-22
+- [med·S] 관리형 설정 경로가 macOS 고정(registry.ts MANAGED_DIR), Linux·Windows 경로는 업스트림 확인 후 분기 — safety, 2026-12-22
+- [med·S] Claude Code 안내 문구(bypassPermissions·우선순위 등) 업스트림 문서와 대조·완화 — safety, 2026-12-22
+- [low·S] 사이드바 "없음" 배지가 긴 항목명에 붙음 — 검증자 A, 2026-12-22
 - [med·S] 이번 변경 전에 쌓인 프로젝트 범위 백업(`backups/<tool>/<id>/`)이 새 폴더 규칙 때문에 목록에 안 보임. 구 위치 폴백 또는 이전 필요. 프로젝트 폴더를 옮기면 같은 현상 — 검증자 B, 2026-12-20
 - [low·S] Cmd+R 새로고침 메뉴는 제거했지만 렌더러 비정상 종료·개발자 도구 새로고침은 미보호. main의 상태 머신(forceClose·quitting)은 테스트 없음 — 검증자 B, 2026-12-20 22:25
 - [low·S] 백업 패널을 연 화면이 스크린샷 TOUR에 없음(백업 목록 문구를 눈으로 확인 못 함) — 검증자 A, 2026-12-20 22:25
@@ -49,9 +52,20 @@ product 평가자 등이 제안한 새 기능입니다. 테마 1(새 기능) 실
 - [high·M] 모델 입력 검증 2단계: 알려진 provider/model 목록(opencode provider 설정 등 실제 출처 필요), fallback_models·카테고리·상세 카드에도 적용, 경고가 색만이 아니게(접근성). 1단계(오타 힌트)는 2026-12-20 완료 — 5명 전원, 2026-12-20
 - [med·M] 설정 진단: 스키마에 없는 키, 잘못된 값, 4.x 파일 안의 5.x 전용 키를 목록으로 보여 주고 바로 고치기 — 2026-12-20
 - [high·M] 백업과 현재 파일 비교 보기(줄 diff), 복원 확인창에 시각·경로 — safety·product·newcomer, 2026-12-20
+- [high·M] Claude Code 유효값(병합) 읽기 전용 보기: managed/local/project/user 출처 칩 — product, 2026-12-22
+- [med·M] opencode.json(plugin·model·provider)·`~/.claude/agents|commands`·pi models.json 연동(모델 후보로 사용) — omoc-power·product·newcomer, 2026-12-22
 - [med·L] 프로필(프리셋) 저장·전환: 에이전트 모델 조합을 이름 붙여 저장 — 2026-12-20
 
 ## 실행 기록
+
+### 2026-12-22 02:39 KST (자동)
+
+- 테마: 5 범위 확장. 평가 5명 평균 ≈3.9 (가독 4.0, 찾기 3.1, 편집 4.0, 안전 3.9, omoc 4.0). 평가자 대부분이 스크린샷 2~4장만 열었음. 검증 A(시각) 4/4/4/4/4, 검증 B(코드) 4/4/4/4/4. 둘 다 "나아짐", 회귀 없음.
+- 고친 것:
+  1. 프로젝트 범위 화면 자동 점검: `ACM_PROJECT` 환경변수(shots.mjs 전용: `ACM_NO_CLOSE_GUARD`와 함께, 패키지 앱에서는 무시, 렌더러에 노출 안 됨)로 가짜 프로젝트 선택, 픽스처 `proj/.claude`·`proj/.pi` 추가, TOUR 13~15(Claude 공유·로컬, pi 프로젝트) — 해결 (newcomer high, visual-design, omoc-power, product 4명)
+  2. 설정 추가 팔레트: 앱이 자동 기록하는 키(lastChangelogVersion 등)를 뒤로 보내고 "앱이 자동 기록" 배지, 가로 스크롤 제거 — 해결 (newcomer, visual-design)
+- 고르지 않음: 설정 범위 병합 보기(product high), 프로젝트 폴더 점검·새 파일 생성 확인(safety high), opencode.json·`.claude/agents`·commands 지원(omoc-power·product·newcomer), 관리형 설정 경로 macOS 고정(safety), 단정형 안내 문구 검증(safety), pi models.json 연동(product).
+- 테스트 42개, 타입 검사, 빌드 통과, 화면 15장 오류 없음. 검증 B 지적: 검색어 있을 때 감점 테스트 없음.
 
 ### 2026-12-21 02:40 KST (자동)
 

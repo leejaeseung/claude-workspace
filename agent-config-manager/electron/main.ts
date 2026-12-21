@@ -33,6 +33,9 @@ async function saveState(s: State) {
 // those (by index into the recent list), never pass an arbitrary path.
 let state: State = { recentProjects: [] };
 let project: string | null = null;
+// scripts/shots.mjs only: preselect a project so headless runs can show project-scope screens
+// (the native folder dialog cannot be driven). Ignored in packaged apps and never exposed to the renderer.
+if (process.env.ACM_PROJECT && process.env.ACM_NO_CLOSE_GUARD && !app.isPackaged) project = process.env.ACM_PROJECT;
 
 const env = (): Env => ({ home: homedir(), project, xdgConfig: process.env.XDG_CONFIG_HOME || null, opencodeConfigDir: process.env.OPENCODE_CONFIG_DIR || null });
 

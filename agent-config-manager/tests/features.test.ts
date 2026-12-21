@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { flattenSchema, searchSettings } from '../src/lib/flatten.ts';
+import { flattenSchema, isInternalKey, searchSettings } from '../src/lib/flatten.ts';
 import { copyName, getAt, parseLoose, renameKey, setAt } from '../src/lib/jsonc.ts';
 import { buildRule, MAP_PRESETS } from '../src/lib/presets.ts';
 import { mismatch, schemaAt, widgetFor, type Schema } from '../src/lib/schema.ts';
@@ -66,4 +66,13 @@ test('buildRule formats Claude Code permission rules', () => {
   assert.equal(buildRule('mcp__', 'github__create_issue'), 'mcp__github__create_issue');
   assert.equal(buildRule('mcp__', 'mcp__github'), 'mcp__github');
   assert.equal(buildRule('mcp__', ''), '');
+});
+
+test('searchSettings lists app-written internal keys after real settings', () => {
+  const entries = flattenSchema(load('pi-settings.schema.json'));
+  const top = searchSettings(entries, '');
+  const firstInternal = top.findIndex((e) => isInternalKey(e));
+  assert.ok(firstInternal > 0);
+  assert.ok(top.slice(firstInternal).every((e) => isInternalKey(e)));
+  assert.ok(!isInternalKey(top[0]));
 });

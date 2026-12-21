@@ -45,10 +45,17 @@ export function flattenSchema(root: Schema, maxDepth = 3): SettingEntry[] {
   return out;
 }
 
+/** Keys the tools write themselves (changelog markers, one-time notices); listed after real settings. */
+const INTERNAL_KEY = /^(lastChangelogVersion|radiusIntroShown|extensionChangelogVersions)$/;
+export const isInternalKey = (e: SettingEntry) => INTERNAL_KEY.test(String(e.path[e.path.length - 1]));
+
 /** Ranks entries for a query: key prefix, then key substring, then description. */
 export function searchSettings(entries: SettingEntry[], query: string, limit = 60): SettingEntry[] {
   const q = query.trim().toLowerCase();
-  if (!q) return entries.filter((e) => e.path.length === 1).slice(0, limit);
+  if (!q) {
+    const top = entries.filter((e) => e.path.length === 1);
+    return [...top.filter((e) => !isInternalKey(e)), ...top.filter(isInternalKey)].slice(0, limit);
+  }
   const words = q.split(/\s+/);
   const scored: [number, SettingEntry][] = [];
   for (const e of entries) {
@@ -65,7 +72,7 @@ export function searchSettings(entries: SettingEntry[], query: string, limit = 6
         break;
       }
     }
-    if (score > 0) scored.push([score - e.path.length * 0.1 - (e.deprecated ? 2 : 0), e]);
+    if (score > 0) scored.push([score - e.path.length * 0.1 - (e.deprecated ? 2 : 0) - (isInternalKey(e) ? 3 : 0), e]);
   }
   return scored
     .sort((a, b) => b[0] - a[0])

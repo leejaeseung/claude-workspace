@@ -52,6 +52,14 @@ const TOUR = [
   ['shot', '09-claude-main'],
   ['nav', '.pi/agent/settings.json'],
   ['shot', '10-pi-main'],
+  // Project scope (ACM_PROJECT preselects tests/fixtures/home/proj).
+  ['nav', 'proj/.claude/settings.json'],
+  ['shot', '13-claude-project'],
+  ['nav', 'proj/.claude/settings.local.json'],
+  ['shot', '14-claude-project-local'],
+  ['nav', 'proj/.pi/settings.json'],
+  ['shot', '15-pi-project'],
+  ['nav', '.pi/agent/settings.json'],
   ['click', 'button.primary.add-btn'],
   ['shot', '11-add-setting-palette'],
   // Model id hint: a typo close to another model in the file gets an amber border + tooltip.
@@ -93,7 +101,7 @@ const app = await _electron.launch({
   executablePath: electronBin,
   args: [ROOT, ...(process.platform === 'linux' ? ['--ozone-platform=headless', '--no-sandbox', '--disable-gpu'] : [])],
   cwd: ROOT,
-  env: { ...process.env, HOME: home, XDG_CONFIG_HOME: '', OPENCODE_CONFIG_DIR: '', ...(existsSync(libs) ? { LD_LIBRARY_PATH: libs } : {}), ELECTRON_DISABLE_SECURITY_WARNINGS: '1', ACM_NO_CLOSE_GUARD: '1' },
+  env: { ...process.env, HOME: home, XDG_CONFIG_HOME: '', OPENCODE_CONFIG_DIR: '', ...(existsSync(libs) ? { LD_LIBRARY_PATH: libs } : {}), ELECTRON_DISABLE_SECURITY_WARNINGS: '1', ACM_NO_CLOSE_GUARD: '1', ACM_PROJECT: join(home, 'proj') },
   timeout: 60_000,
 });
 try {

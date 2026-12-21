@@ -2,7 +2,7 @@
 // value and shown in the "전체 설정" tab.
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { flattenSchema, searchSettings, type SettingEntry } from '../lib/flatten';
+import { flattenSchema, isInternalKey, searchSettings, type SettingEntry } from '../lib/flatten';
 import { getAt, type Path } from '../lib/jsonc';
 import type { Schema } from '../lib/schema';
 
@@ -61,6 +61,7 @@ export function AddSettingDialog({ root, value, onPick, onClose }: { root: Schem
                   <span className="badge">{KIND_LABEL[e.widget]}</span>
                   {set ? <span className="badge">설정됨 · 이동</span> : null}
                   {e.deprecated ? <span className="badge warn">사용 중단</span> : null}
+                  {isInternalKey(e) ? <span className="badge">앱이 자동 기록</span> : null}
                 </span>
                 {e.description ? <span className="palette-desc">{e.description.slice(0, 140)}</span> : null}
               </button>
