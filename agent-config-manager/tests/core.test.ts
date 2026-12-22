@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { hashOf, listBackups, readTarget, restoreBackup, syntaxError, WriteError, writeTarget } from '../electron/core/fileops.ts';
+import { hashOf, listBackups, readBackup, readTarget, restoreBackup, syntaxError, WriteError, writeTarget } from '../electron/core/fileops.ts';
 import { findTarget, resolveTargets } from '../electron/core/registry.ts';
 
 async function sandbox(fn: (home: string, backups: string) => Promise<void>) {
@@ -106,6 +106,11 @@ test('write: creates a missing file, backs up before overwriting, refuses confli
     await restoreBackup(t, name, hashOf('{"model":"haiku"}'), backups);
     assert.equal(await readFile(t.path, 'utf8'), '{\n  "model": "opus"\n}\n');
     await assert.rejects(restoreBackup(t, '../../etc/passwd', 'x', backups));
+    // Reading a backup is read-only and only accepts names from the listing.
+    assert.equal(await readBackup(t, name, backups), '{\n  "model": "opus"\n}\n');
+    for (const bad of ['../../etc/passwd', '/etc/passwd', 'nope', '']) {
+      await assert.rejects(readBackup(t, bad, backups), (e: WriteError) => e.code === 'missing');
+    }
     assert.deepEqual((await readdir(join(home, '.claude'))).filter((f) => f.endsWith('.tmp')), []);
   });
 });

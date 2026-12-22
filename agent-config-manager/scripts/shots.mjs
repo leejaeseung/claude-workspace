@@ -76,6 +76,18 @@ const TOUR = [
   ['key', 'Tab'],
   ['key', 'Tab'],
   ['shot', '17-focus-ring'],
+  // Backups: save once (creates a backup of the existing file), open the panel, then compare.
+  ['key', 'Control+s'],
+  ['wait', 300],
+  ['click', '.modal button.primary'],
+  ['wait', 500],
+  ['text', '백업'],
+  ['wait', 300],
+  ['shot', '18-backups-panel'],
+  ['text', '현재와 비교'],
+  ['wait', 300],
+  ['shot', '19-backup-compare'],
+  ['key', 'Escape'],
 ];
 
 const steps = stepsFile ? JSON.parse(readFileSync(stepsFile, 'utf8')) : TOUR;

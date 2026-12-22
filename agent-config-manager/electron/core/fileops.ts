@@ -150,6 +150,14 @@ export async function listBackups(t: Target, backupRoot: string): Promise<string
   }
 }
 
+/** Reads a backup's text (read-only) so the page can compare it with the current file. */
+export async function readBackup(t: Target, name: string, backupRoot: string): Promise<string> {
+  if (name !== basename(name) || !(await listBackups(t, backupRoot)).includes(name)) {
+    throw new WriteError('없는 백업입니다.', 'missing');
+  }
+  return readFile(join(backupDir(t, backupRoot), name), 'utf8');
+}
+
 /** Restores a backup (by file name from listBackups) through the same safe write path. */
 export async function restoreBackup(t: Target, name: string, expectedHash: string, backupRoot: string): Promise<WriteResult> {
   if (!(await listBackups(t, backupRoot)).includes(name) || name !== basename(name)) {

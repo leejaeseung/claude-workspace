@@ -61,6 +61,7 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState('');
   const [backups, setBackups] = useState<string[] | null>(null);
+  const [comparing, setComparing] = useState<{ name: string; text: string } | null>(null);
   const [adding, setAdding] = useState(false);
   const [focus, setFocus] = useState<Path | null>(null);
   const [migrating, setMigrating] = useState(false);
@@ -187,8 +188,8 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
   const canAdd = !!schema && !target.readonly && !isMarkdown && target.id !== 'claude.user.state';
 
   // ⌘K: add a setting. ⌘S: open the save review (never writes directly). ⌘Z / ⇧⌘Z: undo / redo form edits.
-  const hotRef = useRef({ canAdd, dirty, readonly: target.readonly, saving, modalOpen: reviewing || adding || migrating });
-  hotRef.current = { canAdd, dirty, readonly: target.readonly, saving, modalOpen: reviewing || adding || migrating };
+  const hotRef = useRef({ canAdd, dirty, readonly: target.readonly, saving, modalOpen: reviewing || adding || migrating || comparing !== null });
+  hotRef.current = { canAdd, dirty, readonly: target.readonly, saving, modalOpen: reviewing || adding || migrating || comparing !== null };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
@@ -254,8 +255,18 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
     }
   };
 
-  const restore = async (name: string) => {
-    if (!loaded || !confirm(`${backupLabel(name)} 백업으로 되돌릴까요?\n\n대상: ${target.path}\n지금 내용은 새 백업으로 남습니다.`)) return;
+  // Opens a read-only comparison: disk file ("before") vs. the backup ("after") = what restoring would change.
+  const compare = async (name: string) => {
+    try {
+      setComparing({ name, text: await api.readBackup(target.id, name) });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const restore = async (name: string, confirmed = false) => {
+    if (!loaded || dirty || (!confirmed && !confirm(`${backupLabel(name)} 백업으로 되돌릴까요?\n\n대상: ${target.path}\n지금 내용은 새 백업으로 남습니다.`))) return;
+    setComparing(null);
     try {
       await api.restore(target.id, name, loaded.hash);
       await reload();
@@ -349,6 +360,9 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
           {backups.map((b) => (
             <div key={b} className="list-row">
               <code title={b}>{backupLabel(b)}</code>
+              <button type="button" className="link" onClick={() => compare(b)}>
+                현재와 비교
+              </button>
               <button type="button" className="link" disabled={dirty} title={dirty ? '저장하지 않은 변경을 먼저 저장하거나 되돌리세요' : ''} onClick={() => restore(b)}>
                 이 백업으로 되돌리기
               </button>
@@ -440,6 +454,20 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
           }}
         />
       ) : null}
+      {comparing && loaded ? (
+        <DiffDialog
+          before={loaded.base}
+          after={comparing.text}
+          saving={false}
+          title={`백업 비교 · ${backupLabel(comparing.name)}`}
+          note={`현재 파일(${shortPath})과 이 백업의 차이입니다. 되돌리면 − 줄은 사라지고 + 줄이 생깁니다. 지금 내용은 새 백업으로 남습니다. 백업에는 비밀 값이 들어 있을 수 있습니다.${dirty ? ' 저장하지 않은 편집이 있어 되돌리기는 막혀 있습니다.' : ''}`}
+          confirmLabel="이 백업으로 되돌리기"
+          confirmDisabled={dirty}
+          cancelLabel="닫기"
+          onCancel={() => setComparing(null)}
+          onConfirm={() => restore(comparing.name, true)}
+        />
+      ) : null}
       {reviewing && loaded ? <DiffDialog before={loaded.base} after={reviewText} saving={saving} onCancel={() => setReviewing(false)} onConfirm={save} /> : null}
     </div>
   );
@@ -499,7 +527,29 @@ function RawEditor({ text, setText, readonly, markdown }: { text: string; setTex
   );
 }
 
-function DiffDialog({ before, after, saving, onCancel, onConfirm }: { before: string; after: string; saving: boolean; onCancel: () => void; onConfirm: () => void }) {
+function DiffDialog({
+  before,
+  after,
+  saving,
+  title = '변경 확인',
+  note,
+  confirmLabel = '저장',
+  confirmDisabled = false,
+  cancelLabel = '취소',
+  onCancel,
+  onConfirm,
+}: {
+  before: string;
+  after: string;
+  saving: boolean;
+  title?: string;
+  note?: string;
+  confirmLabel?: string;
+  confirmDisabled?: boolean;
+  cancelLabel?: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
   const rows = useMemo(() => lineDiff(before, after), [before, after]);
   // Show changed lines with 2 lines of context.
   const keep = rows.map((r, i) => rows.slice(Math.max(0, i - 2), i + 3).some((x) => x.type !== ' '));
@@ -519,8 +569,10 @@ function DiffDialog({ before, after, saving, onCancel, onConfirm }: { before: st
     <div className="modal-back" onClick={onCancel}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="diff-title" onClick={(e) => e.stopPropagation()}>
         <h2 id="diff-title">
-          변경 확인 <span className="muted">+{added} −{removed}줄</span>
+          {title} <span className="muted">+{added} −{removed}줄</span>
         </h2>
+        {note ? <div className="muted small">{note}</div> : null}
+        {added + removed === 0 ? <div className="muted pad">차이가 없습니다. 현재 파일과 내용이 같습니다.</div> : null}
         <pre className="diff">
           {rows.map((r, i) =>
             keep[i] ? (
@@ -536,10 +588,10 @@ function DiffDialog({ before, after, saving, onCancel, onConfirm }: { before: st
         </pre>
         <div className="row end">
           <button type="button" ref={cancelRef} onClick={onCancel}>
-            취소
+            {cancelLabel}
           </button>
-          <button type="button" className="primary" disabled={saving} onClick={onConfirm}>
-            {saving ? '저장 중…' : '저장'}
+          <button type="button" className="primary" disabled={saving || confirmDisabled} onClick={onConfirm}>
+            {saving ? '저장 중…' : confirmLabel}
           </button>
         </div>
       </div>

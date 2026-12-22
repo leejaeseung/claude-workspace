@@ -32,6 +32,7 @@ interface Bridge {
   read(id: string): Promise<Result<{ target: Target; text: string | null; hash: string }>>;
   write(id: string, text: string, expectedHash: string): Promise<Result<{ hash: string; backupPath: string | null }>>;
   backups(id: string): Promise<Result<string[]>>;
+  readBackup(id: string, name: string): Promise<Result<string>>;
   restore(id: string, name: string, expectedHash: string): Promise<Result<{ hash: string; backupPath: string | null }>>;
   reveal(id: string): Promise<Result<null>>;
   revealBackups(): Promise<Result<string>>;
@@ -70,6 +71,7 @@ export const api = {
   read: (id: string) => unwrap(bridge().read(id)),
   write: (id: string, text: string, hash: string) => unwrap(bridge().write(id, text, hash)),
   backups: (id: string) => unwrap(bridge().backups(id)),
+  readBackup: (id: string, name: string) => unwrap(bridge().readBackup(id, name)),
   restore: (id: string, name: string, hash: string) => unwrap(bridge().restore(id, name, hash)),
   reveal: (id: string) => unwrap(bridge().reveal(id)),
   revealBackups: () => unwrap(bridge().revealBackups()),

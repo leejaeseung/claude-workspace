@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron';
 
 import { closeAction } from './core/closeguard.ts';
-import { koreanFsError, listBackups, readTarget, restoreBackup, WriteError, writeTarget } from './core/fileops.ts';
+import { koreanFsError, listBackups, readBackup, readTarget, restoreBackup, WriteError, writeTarget } from './core/fileops.ts';
 import { findTarget, resolveTargets, type Env } from './core/registry.ts';
 
 const backupRoot = () => join(app.getPath('userData'), 'backups');
@@ -126,6 +126,13 @@ function registerIpc() {
   );
 
   ipcMain.handle('target:backups', (_e, id: unknown) => guarded(async () => listBackups(target(id), backupRoot())));
+
+  ipcMain.handle('target:backup-read', (_e, id: unknown, name: unknown) =>
+    guarded(async () => {
+      if (typeof name !== 'string') throw new Error('잘못된 요청입니다');
+      return readBackup(target(id), name, backupRoot());
+    }),
+  );
 
   ipcMain.handle('target:restore', (_e, id: unknown, name: unknown, expectedHash: unknown) =>
     guarded(async () => {

@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('acm', {
   read: (id: string) => call('target:read', id),
   write: (id: string, text: string, expectedHash: string) => call('target:write', id, text, expectedHash),
   backups: (id: string) => call('target:backups', id),
+  readBackup: (id: string, name: string) => call('target:backup-read', id, name),
   restore: (id: string, name: string, expectedHash: string) => call('target:restore', id, name, expectedHash),
   reveal: (id: string) => call('target:reveal', id),
   revealBackups: () => call('backups:reveal'),
