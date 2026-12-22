@@ -35,10 +35,11 @@ export function AddSettingDialog({ root, value, onPick, onClose }: { root: Schem
 
   return (
     <div className="modal-back" onClick={onClose}>
-      <div className="modal palette" onClick={(e) => e.stopPropagation()}>
+      <div className="modal palette" role="dialog" aria-modal="true" aria-label="설정 찾기·추가" onClick={(e) => e.stopPropagation()}>
         <input
           className="input search-big"
           autoFocus
+          aria-label="설정 검색"
           placeholder="추가하거나 찾을 설정 검색 (예: model, 권한, theme, env)"
           value={query}
           spellCheck={false}

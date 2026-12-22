@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api, BridgeError, type Target, type ToolId } from '../lib/api';
 import { CURATED } from '../lib/curated';
+import { hotkeyAction } from '../lib/hotkeys';
 import { getAt, isSecretKey, lineDiff, parseLoose, renameKey, setAt, type Path } from '../lib/jsonc';
 import { resolve, schemaAt, widgetFor, type Schema } from '../lib/schema';
 import { loadSchema } from '../lib/schemas';
@@ -55,6 +56,8 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(initialNotice ?? null);
   const [reviewing, setReviewing] = useState(false);
+  // The exact text shown in the review dialog; save() writes this, not whatever `text` became later.
+  const [reviewText, setReviewText] = useState('');
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState('');
   const [backups, setBackups] = useState<string[] | null>(null);
@@ -183,24 +186,31 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
 
   const canAdd = !!schema && !target.readonly && !isMarkdown && target.id !== 'claude.user.state';
 
-  // ⌘K: add a setting. ⌘Z / ⇧⌘Z: undo / redo form edits (text fields keep their own undo).
+  // ⌘K: add a setting. ⌘S: open the save review (never writes directly). ⌘Z / ⇧⌘Z: undo / redo form edits.
+  const hotRef = useRef({ canAdd, dirty, readonly: target.readonly, saving, modalOpen: reviewing || adding || migrating });
+  hotRef.current = { canAdd, dirty, readonly: target.readonly, saving, modalOpen: reviewing || adding || migrating };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey)) return;
-      const k = e.key.toLowerCase();
-      if (k === 'k' && canAdd) {
-        e.preventDefault();
-        setAdding(true);
-        return;
-      }
       const el = e.target as HTMLElement;
-      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return;
-      if (k === 'z' && !e.shiftKey) (e.preventDefault(), undo());
-      if ((k === 'z' && e.shiftKey) || k === 'y') (e.preventDefault(), redo());
+      const action = hotkeyAction({
+        key: e.code === 'KeyS' ? 's' : e.key, // IME layouts report other characters for the S key
+        shift: e.shiftKey,
+        mod: e.metaKey || e.ctrlKey,
+        repeat: e.repeat,
+        inTextField: el.tagName === 'INPUT' || el.tagName === 'TEXTAREA',
+        ...hotRef.current,
+      });
+      if ((e.code === 'KeyS' || e.key.toLowerCase() === 's') && (e.metaKey || e.ctrlKey)) e.preventDefault();
+      if (action === 'none') return;
+      e.preventDefault();
+      if (action === 'add') setAdding(true);
+      else if (action === 'review') (setReviewText(textRef.current), setReviewing(true));
+      else if (action === 'undo') undo();
+      else redo();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [canAdd, undo, redo]);
+  }, [undo, redo]);
 
   // The highlight fades after a few seconds.
   useEffect(() => {
@@ -221,8 +231,8 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
     if (!loaded) return;
     setSaving(true);
     try {
-      const r = await api.write(target.id, text, loaded.hash);
-      setLoaded({ base: text, hash: r.hash, exists: true });
+      const r = await api.write(target.id, reviewText, loaded.hash);
+      setLoaded({ base: reviewText, hash: r.hash, exists: true });
       setReviewing(false);
       setBackups(null);
       setNotice(r.backupPath ? '저장했습니다. 이전 내용은 백업해 두었습니다.' : '새 파일을 만들었습니다.');
@@ -408,7 +418,7 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
           <button type="button" disabled={!dirty} onClick={() => loaded && commit(loaded.base)} title="불러온 상태로 되돌립니다 (실행 취소 가능)">
             모두 되돌리기
           </button>
-          <button type="button" className="primary" disabled={!dirty} onClick={() => setReviewing(true)}>
+          <button type="button" className="primary" disabled={!dirty} title="⌘S / Ctrl+S (변경 내용을 먼저 확인합니다)" onClick={() => (setReviewText(text), setReviewing(true))}>
             변경 확인 후 저장…
           </button>
         </footer>
@@ -430,7 +440,7 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
           }}
         />
       ) : null}
-      {reviewing && loaded ? <DiffDialog before={loaded.base} after={text} saving={saving} onCancel={() => setReviewing(false)} onConfirm={save} /> : null}
+      {reviewing && loaded ? <DiffDialog before={loaded.base} after={reviewText} saving={saving} onCancel={() => setReviewing(false)} onConfirm={save} /> : null}
     </div>
   );
 }
@@ -495,10 +505,20 @@ function DiffDialog({ before, after, saving, onCancel, onConfirm }: { before: st
   const keep = rows.map((r, i) => rows.slice(Math.max(0, i - 2), i + 3).some((x) => x.type !== ' '));
   const added = rows.filter((r) => r.type === '+').length;
   const removed = rows.filter((r) => r.type === '-').length;
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  // Start on "cancel" so Enter never saves by accident; Esc closes unless a save is running.
+  useEffect(() => {
+    cancelRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.isComposing && !saving) onCancel();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [saving, onCancel]);
   return (
     <div className="modal-back" onClick={onCancel}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="diff-title" onClick={(e) => e.stopPropagation()}>
+        <h2 id="diff-title">
           변경 확인 <span className="muted">+{added} −{removed}줄</span>
         </h2>
         <pre className="diff">
@@ -515,7 +535,7 @@ function DiffDialog({ before, after, saving, onCancel, onConfirm }: { before: st
           )}
         </pre>
         <div className="row end">
-          <button type="button" onClick={onCancel}>
+          <button type="button" ref={cancelRef} onClick={onCancel}>
             취소
           </button>
           <button type="button" className="primary" disabled={saving} onClick={onConfirm}>

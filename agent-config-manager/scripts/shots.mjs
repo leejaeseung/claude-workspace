@@ -68,6 +68,14 @@ const TOUR = [
   ['fill', "tr:has-text('explore') input.cell", 'google/gemini-3-prp'],
   ['eval', `document.querySelector("tr:has(strong) input.cell.warn")?.title ?? 'NO WARNING'`],
   ['shot', '12-model-hint'],
+  // Keyboard: Ctrl+S opens the save review (never writes); Esc closes it; Tab shows the focus ring.
+  ['key', 'Control+s'],
+  ['wait', 300],
+  ['shot', '16-save-shortcut-review'],
+  ['key', 'Escape'],
+  ['key', 'Tab'],
+  ['key', 'Tab'],
+  ['shot', '17-focus-ring'],
 ];
 
 const steps = stepsFile ? JSON.parse(readFileSync(stepsFile, 'utf8')) : TOUR;

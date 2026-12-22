@@ -69,12 +69,21 @@ export function MigrateDialog({ source, dest, home, onClose, onDone }: Props) {
     }
   };
 
+  // Esc closes the dialog.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   const topAdded = result && !('error' in result) ? [...new Set(result.merged.added.map((p) => String(p[1])))] : [];
   const diff = result && !('error' in result) && dst ? lineDiff(dst.text, result.merged.text) : [];
 
   return (
     <div className="modal-back" onClick={onClose}>
-      <div className="modal migrate" onClick={(e) => e.stopPropagation()}>
+      <div className="modal migrate" role="dialog" aria-modal="true" aria-label="oh-my-openagent 5.x로 옮기기" onClick={(e) => e.stopPropagation()}>
         <h2>oh-my-openagent(5.x)로 옮기기</h2>
         <div className="migrate-paths">
           <code>{short(source.path, home)}</code> → <code>{short(dest.path, home)}</code> 의 <code>[opencode]</code> 블록
