@@ -501,7 +501,7 @@ function CheckList({ options, offList, items, set, readonly }: { options: string
           {chips.map((x) => (
             <span key={fmt(x)} className={`chip ${offList ? 'off' : ''}`}>
               {fmt(x)}
-              {!options.includes(x as string) ? <em> (목록에 없음)</em> : null}
+              {!options.includes(x as string) ? <em title="이 앱이 아는 이름 목록에 없습니다. 오타가 아니면 그대로 두어도 됩니다"> (알 수 없는 이름)</em> : null}
               {!readonly ? (
                 <button type="button" title={offList ? '다시 켜기' : '빼기'} onClick={() => set(items.filter((y) => y !== x))}>
                   ✕

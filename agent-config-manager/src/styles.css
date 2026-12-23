@@ -815,8 +815,12 @@ button.toggle.on {
   background: var(--panel);
 }
 .chip.off {
-  color: var(--error);
-  border-color: color-mix(in srgb, var(--error) 40%, transparent);
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+.chip em {
+  color: var(--muted);
+  font-style: normal;
 }
 .input.filter {
   display: block;

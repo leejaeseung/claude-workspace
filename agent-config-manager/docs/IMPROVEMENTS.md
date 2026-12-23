@@ -13,11 +13,12 @@
 - [low·S] MigrateDialog Esc는 저장 중에도 닫힘(DiffDialog처럼 가드), reviewText 스냅샷 컴포넌트 테스트 없음, ⌘1/2/3 탭 전환 — 검증자 B, 2026-12-22
 - [low·S] 사이드바 "없음" 배지: 항목명 min-width:0·ellipsis, 배지 flex:none — visual-design, 2026-12-22
 - [low·S] 백업 비교 대화상자: 닫을 때 포커스 복귀, 안내문 aria-describedby, 비활성 되돌리기 버튼 title, "⋯"에 생략 줄 수 — 검증자 A·B, 2026-12-23
+- [high·S] 행 "전체 기본값"이 상세 카드에만 보이는 키(fallback_models·prompt_append 등)까지 확인 없이 지움: 키 수 표시+확인 — safety, 2026-12-23
+- [high·S] 4.x→5.x 옮기기 시 disabled_agents·agents 이름 변환(metis→plan-consultant 등) 업스트림 확인 후 반영, 옮긴 키 5.x 스키마 검증 — product·omoc-power·safety, 2026-12-23
+- [low·S] 사용 토글 aria-pressed·설명 텍스트, 상세 카드 고정 필드와 전체 설정 중복 제거, 미설정 행 고정 필드 초기화 시 빈 {} 정리 — 검증자 A·B, 2026-12-23
 - [med·S] 다크 모드 화면 확인: shots.mjs TOUR에 다크 색 구성표 단계 추가 후 하드코딩 색 점검 — visual-design·newcomer·omoc-power, 2026-12-21
-- [med·S] 빨간 "(목록에 없음)" 칩·취소선이 오류처럼 보임, 문구 중립화 — safety, 2026-12-21
 - [med·S] 충돌 문구("원본 탭에서 복사")와 실제 화면 흐름 불일치, "내 편집 복사" 버튼 — safety, 2026-12-21
 - [med·S] 마이그레이션 대화상자 노란 박스 접기·요약 — visual-design·newcomer, 2026-12-21
-- [med·S] oracle이 disabled_agents에 있어도 사용 칩이 "켬"(칩 자체를 꺼짐 표시) — omoc-power, 2026-12-21
 - [high·S] 프로젝트 선택 시 폴더 존재·쓰기 가능 점검, 새 파일(.claude/settings.json 등) 처음 만들 때 확인창(팀 공유 파일 안내) — safety, 2026-12-22
 - [med·S] 관리형 설정 경로가 macOS 고정(registry.ts MANAGED_DIR), Linux·Windows 경로는 업스트림 확인 후 분기 — safety, 2026-12-22
 - [med·S] Claude Code 안내 문구(bypassPermissions·우선순위 등) 업스트림 문서와 대조·완화 — safety, 2026-12-22
@@ -38,7 +39,6 @@
 - [high·M] 사이드바에서 도구(oh-my-opencode/openagent/Claude/pi)가 무엇인지 설명이 없고 파일 없는 항목이 같은 비중 — newcomer, 2026-12-20
 - [med·S] "기본값으로"가 무엇을 지우는지 범위가 불분명(행/전체) — newcomer·visual-design, 2026-12-20
 - [med·S] 저장 직후 "백업됨·되돌리기" 안내, 백업 버튼 이름 — newcomer, 2026-12-20
-- [med·M] 에이전트 상세에 fallback_models·variant·prompt_append 상단 고정 — omoc-power, 2026-12-20
 - [low·S] 읽기 전용에서 "미설정" 선택 표시가 흐림(opacity 겹침) — 검증자 B, 2026-12-20
 - [low·S] 리눅스에서는 사이드바 🔒 이모지가 글꼴이 없어 네모로 보임(Mac은 정상). 글자 아이콘으로 바꿀지 검토 — 2026-12-19 수동 점검
 - [med·S] 5.x omo.jsonc 화면(공통/[native]의 disabled_agents 체크박스)은 스크린샷 TOUR에 없어 눈으로 확인 못 함 — 검증자 A, 2026-12-20 21:53
@@ -62,6 +62,16 @@ product 평가자 등이 제안한 새 기능입니다. 테마 1(새 기능) 실
 - [med·L] 프로필(프리셋) 저장·전환: 에이전트 모델 조합을 이름 붙여 저장 — 2026-12-20
 
 ## 실행 기록
+
+### 2026-12-23 18:40 KST (자동)
+
+- 테마: 2 oh-my-opencode 심화. 평가 5명 평균 ≈3.7 (가독 4.0, 찾기 3.0, 편집 3.6, 안전 4.0, omoc 3.8). 평가자 대부분이 스크린샷 4~7장만 열고 코드 위주로 판단. 검증 A(시각) 3/4/4/4/4, 검증 B(코드) 정확성 4·안전 3→빈 배열 수정 후 4·스키마 5. 둘 다 "나아짐".
+- 고친 것:
+  1. 끄기 표시 일관화: disabled_agents에 있는 에이전트는 사용 칩이 "끔"+"목록 꺼짐"이고, 누르면 그 목록에서만 이름을 뺌(마지막이면 키 삭제). 행도 꺼짐 스타일 — 해결 (omoc-power·newcomer·visual-design·safety·product 5명)
+  2. 빨간 "(목록에 없음)" 칩을 중립색 "(알 수 없는 이름)"+툴팁으로 — 해결 (visual-design·newcomer)
+  3. 에이전트·카테고리 상세 카드 맨 위에 fallback_models·variant·prompt_append 고정(스키마에 있는 키만) — 해결 (omoc-power·newcomer·visual-design·product 4명)
+- 고르지 않음: 행 "전체 기본값"이 숨은 키를 확인 없이 지움(safety high), 4.x→5.x 옮기기의 disabled_agents 이름 변환(product high, 업스트림 확인 필요)·5.x 스키마 검증, 카테고리 내장 이름 제안, 모델 일괄 교체, 옮기기 노란 박스 접기.
+- 테스트 45개, 타입 검사, 빌드 통과, 화면 20장 오류 없음. 검증 지적(low): 토글 설명이 툴팁뿐, aria-pressed 없음, 고정 필드와 전체 설정의 같은 키 중복 표시, disabled_hooks 칩도 중립색이 됨.
 
 ### 2026-12-23 02:40 KST (자동)
 

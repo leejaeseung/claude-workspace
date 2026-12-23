@@ -16,6 +16,9 @@ interface Props {
   kind: 'agents' | 'categories';
 }
 
+// Keys power users edit most after the model; shown first in the detail card.
+const PINNED = ['fallback_models', 'variant', 'prompt_append'];
+
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 function enumOf(s: Schema | undefined, root: Schema): string[] {
@@ -40,6 +43,7 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
   const ro = ctx.readonly;
   // `disabled_agents` next to this table also turns agents off; the row toggle only writes `disable`.
   const listed = kind === 'agents' ? getAt(ctx.data, [...path.slice(0, -1), 'disabled_agents']) : undefined;
+  const listPath = [...path.slice(0, -1), 'disabled_agents'];
   const offByList = new Set(Array.isArray(listed) ? listed.filter((x): x is string => typeof x === 'string') : []);
 
   // Focus from "설정 추가" or a search: open that row.
@@ -105,7 +109,7 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
               const listedOff = offByList.has(name);
               return (
                 <Fragment key={name}>
-                  <tr className={`${isSet ? 'set' : 'unset'} ${disabled ? 'off' : ''} ${open === name ? 'open' : ''}`}>
+                  <tr className={`${isSet ? 'set' : 'unset'} ${disabled || listedOff ? 'off' : ''} ${open === name ? 'open' : ''}`}>
                     <td className="name">
                       <strong>{name}</strong>
                       {known[name] ? <div className="role">{known[name]}</div> : null}
@@ -128,11 +132,29 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
                       <CellNumber value={entry.temperature} readonly={ro} onCommit={(v) => setField(name, 'temperature', v)} />
                     </td>
                     <td>
-                      <button type="button" className={`toggle ${disabled ? '' : 'on'}`} disabled={ro} title={disabled ? '꺼져 있습니다 (disable: true)' : '켜져 있습니다'} onClick={() => setField(name, 'disable', disabled ? undefined : true)}>
-                        {disabled ? '끔' : '켬'}
+                      <button
+                        type="button"
+                        className={`toggle ${disabled || listedOff ? '' : 'on'}`}
+                        disabled={ro}
+                        title={
+                          listedOff
+                            ? `disabled_agents 목록에 있어 꺼져 있습니다. 누르면 그 목록에서 ${name}을(를) 뺍니다${disabled ? ' (disable: true는 그대로)' : ''}`
+                            : disabled
+                              ? '꺼져 있습니다 (disable: true)'
+                              : '켜져 있습니다'
+                        }
+                        onClick={() => {
+                          if (listedOff) {
+                            const rest = [...offByList].filter((x) => x !== name);
+                            ctx.onSet(listPath, rest.length ? rest : undefined);
+                          }
+                          else setField(name, 'disable', disabled ? undefined : true);
+                        }}
+                      >
+                        {disabled || listedOff ? '끔' : '켬'}
                       </button>
                       {listedOff ? (
-                        <div className="muted listed-off" title="끄기 그룹의 '끈 에이전트'(disabled_agents)에도 들어 있습니다. 그 목록에서 빼야 다시 켜집니다">
+                        <div className="muted listed-off" title="끄기 그룹의 '끈 에이전트'(disabled_agents)에 들어 있습니다. 토글을 누르면 그 목록에서 뺍니다">
                           {disabled ? '목록도 꺼짐' : '목록 꺼짐'}
                         </div>
                       ) : null}
@@ -151,6 +173,9 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
                   {open === name ? (
                     <tr className="detail">
                       <td colSpan={6}>
+                        {PINNED.filter((k) => k in props).map((k) => (
+                          <Field key={k} ctx={ctx} schema={props[k]} path={[...path, name, k]} value={entry[k]} label={k} depth={1} />
+                        ))}
                         <Field ctx={ctx} schema={entrySchema} path={[...path, name]} value={obj[name]} label={`${name} 전체 설정`} depth={1} defaultOpen />
                       </td>
                     </tr>
