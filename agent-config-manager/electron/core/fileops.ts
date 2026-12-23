@@ -93,7 +93,7 @@ export async function writeTarget(t: Target, text: string, expectedHash: string,
 
   const current = await readTarget(t);
   if (current.hash !== expectedHash) {
-    throw new WriteError('불러온 뒤에 다른 프로그램이 이 파일을 바꿨습니다. 다시 불러오면 지금 편집한 내용은 사라지니, 필요하면 먼저 원본 탭에서 복사해 두세요.', 'conflict');
+    throw new WriteError('불러온 뒤에 다른 프로그램(Claude Code·OpenCode 등)이 이 파일을 바꿨습니다. 아무것도 덮어쓰지 않았습니다. "다시 불러오기"를 누르면 지금 편집한 내용이 사라지니, 필요하면 먼저 "내 편집 복사"로 보관하세요.', 'conflict');
   }
 
   // Write through symlinks (dotfiles managers): replace the real file, keep the link.
@@ -106,14 +106,23 @@ export async function writeTarget(t: Target, text: string, expectedHash: string,
     await mkdir(dir, { recursive: true, mode: 0o700 });
     await chmod(dir, 0o700).catch(() => {}); // also tighten a folder created by an older version
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    backupPath = join(dir, `${stamp}-${basename(t.path)}`);
     // Back up the exact bytes that were checked against expectedHash (re-read once, then verified),
     // so a change between the check and the copy can't slip into the backup.
     const bytes = await readFile(real);
     if (hashOf(bytes.toString('utf8')) !== current.hash) {
       throw new WriteError('저장하는 사이에 다른 프로그램이 이 파일을 바꿨습니다. 다시 불러온 뒤 시도하세요.', 'conflict');
     }
-    await writeFile(backupPath, bytes, { mode: 0o600 });
+    // Two saves within the same millisecond must not share a backup name. "wx" fails if the name exists;
+    // the "~NNN" suffix sorts after the plain name, so newest-first listing stays correct.
+    for (let n = 0; ; n++) {
+      backupPath = join(dir, n === 0 ? `${stamp}-${basename(t.path)}` : `${stamp}~${String(n).padStart(3, '0')}-${basename(t.path)}`);
+      try {
+        await writeFile(backupPath, bytes, { mode: 0o600, flag: 'wx' });
+        break;
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'EEXIST' || n >= 999) throw e;
+      }
+    }
     await pruneBackups(dir);
   }
 

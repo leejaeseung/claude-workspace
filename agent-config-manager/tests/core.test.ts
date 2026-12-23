@@ -210,3 +210,35 @@ test('write: backup holds the exact old content and is owner-only', async () => 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('backups: saves within the same millisecond never overwrite each other\'s backup', async () => {
+  const { mkdtemp, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = await mkdtemp(join(tmpdir(), 'acm-samems-'));
+  const RealDate = Date;
+  try {
+    const path = join(dir, 'settings.json');
+    await writeFile(path, '{"n":0}');
+    const t = { id: 'claude.user.settings', tool: 'claude', scope: 'user', kind: 'json', path, exists: true, readonly: false } as unknown as Parameters<typeof writeTarget>[0];
+    // Freeze the clock so every backup gets the same timestamp.
+    const fixed = new RealDate('2026-01-01T00:00:00.000Z').getTime();
+    globalThis.Date = class extends RealDate {
+      constructor(...a: unknown[]) {
+        super(...((a.length ? a : [fixed]) as [number]));
+      }
+      static override now() {
+        return fixed;
+      }
+    } as DateConstructor;
+    for (let i = 1; i <= 3; i++) await writeTarget(t, `{"n":${i}}`, (await readTarget(t)).hash, join(dir, 'bk'));
+    globalThis.Date = RealDate;
+    const names = await listBackups(t, join(dir, 'bk'));
+    assert.equal(names.length, 3);
+    // Newest first: the listing order must follow save order even within one millisecond.
+    assert.deepEqual(await Promise.all(names.map((n) => readBackup(t, n, join(dir, 'bk')))), ['{"n":2}', '{"n":1}', '{"n":0}']);
+  } finally {
+    globalThis.Date = RealDate;
+    await rm(dir, { recursive: true, force: true });
+  }
+});

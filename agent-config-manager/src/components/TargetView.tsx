@@ -58,6 +58,8 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
   const [reviewing, setReviewing] = useState(false);
   // The exact text shown in the review dialog; save() writes this, not whatever `text` became later.
   const [reviewText, setReviewText] = useState('');
+  // Message of the last save conflict; the "copy my edits" button shows only while that exact error is displayed.
+  const [conflictMsg, setConflictMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState('');
   const [backups, setBackups] = useState<string[] | null>(null);
@@ -241,7 +243,9 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
       onSaved();
     } catch (e) {
       setReviewing(false);
-      setError(e instanceof BridgeError && e.code === 'conflict' ? `${e.message}` : e instanceof Error ? e.message : String(e));
+      const msg = e instanceof Error ? e.message : String(e);
+      setConflictMsg(e instanceof BridgeError && e.code === 'conflict' ? msg : null);
+      setError(msg);
     } finally {
       setSaving(false);
     }
@@ -330,6 +334,21 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
       {error ? (
         <div className="banner error">
           {error}{' '}
+          {error === conflictMsg ? (
+            <button
+              type="button"
+              className="link"
+              title="지금 편집한 내용 전체를 클립보드에 복사합니다. 파일에는 아무것도 쓰지 않습니다"
+              onClick={() => {
+                navigator.clipboard.writeText(text).then(
+                  () => setNotice('내 편집 내용을 클립보드에 복사했습니다.'),
+                  () => setNotice('복사하지 못했습니다. 클립보드 권한을 확인하세요.'),
+                );
+              }}
+            >
+              내 편집 복사
+            </button>
+          ) : null}{' '}
           <button
             type="button"
             className="link"

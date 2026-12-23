@@ -164,7 +164,12 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
                         {open === name ? '닫기' : extra.length ? `자세히 (+${extra.length})` : '자세히'}
                       </button>
                       {isSet && !ro ? (
-                        <button type="button" className="link danger" title={`${name} 항목의 설정 전부를 파일에서 지워 기본값으로 되돌립니다 (⌘Z로 되돌리기)`} onClick={() => (ctx.onSet([...path, name], undefined), setOpen(null))}>
+                        <button type="button" className="link danger" title={`${name} 항목의 설정 전부를 파일에서 지워 기본값으로 되돌립니다 (⌘Z로 되돌리기)`} onClick={() => {
+                            // Keys beyond the row's columns (fallback_models, prompt_append, ...) are only visible in the detail card.
+                            if (extra.length && !confirm(`${name}의 설정 전부를 지웁니다. 표에 보이지 않는 키 ${extra.length}개도 함께 지워집니다: ${extra.join(', ')}\n계속할까요? (⌘Z로 되돌릴 수 있습니다)`)) return;
+                            ctx.onSet([...path, name], undefined);
+                            setOpen(null);
+                          }}>
                           전체 기본값
                         </button>
                       ) : null}
