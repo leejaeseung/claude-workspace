@@ -18,6 +18,10 @@
   --del: #fdecea;
   --set: #0a66d8;
   --set-bg: #f2f7ff;
+  --warn-border: #d9a400;
+  --warn-ring: #d9a40055;
+  --overlay: rgba(0, 0, 0, 0.35);
+  --shadow: rgba(0, 0, 0, 0.3);
   font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', sans-serif;
   font-size: 13.5px;
   line-height: 1.45;
@@ -42,6 +46,10 @@
     --del: #3d1c19;
     --set: #5aa2ff;
     --set-bg: #1f2a3a;
+    --warn-border: #e0b030;
+    --warn-ring: #e0b03066;
+    --overlay: rgba(0, 0, 0, 0.6);
+    --shadow: rgba(0, 0, 0, 0.6);
   }
 }
 
@@ -133,8 +141,29 @@ button.icon {
   background: var(--accent);
   color: var(--accent-text);
 }
+.nav > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav > .nav-badge {
+  flex: none;
+  margin-left: 8px;
+  font-size: 11px;
+}
 .nav.missing:not(.on) span:first-child {
   color: var(--muted);
+  opacity: 0.8;
+}
+.tool + .tool {
+  border-top: 1px solid var(--border);
+  margin-top: 10px;
+  padding-top: 2px;
+}
+.migrate-notes summary {
+  cursor: pointer;
+  margin-top: 6px;
 }
 .small {
   font-size: 12px;
@@ -516,7 +545,7 @@ textarea.input {
 .modal-back {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -529,7 +558,7 @@ textarea.input {
   max-height: 85vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 10px 40px var(--shadow);
 }
 .modal h2 {
   margin: 0 0 10px;
@@ -830,8 +859,8 @@ button.toggle.on {
   padding-bottom: 4px;
 }
 .input.cell.warn {
-  border-color: #d9a400;
-  box-shadow: 0 0 0 1px #d9a40055;
+  border-color: var(--warn-border);
+  box-shadow: 0 0 0 1px var(--warn-ring);
 }
 
 .listed-off { font-size: 11px; word-break: keep-all; margin-top: 2px; line-height: 1.2; white-space: nowrap; font-weight: 600; color: var(--warn); }

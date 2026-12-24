@@ -8,7 +8,7 @@
 //   ["nav", "<end of file path, e.g. oh-my-opencode.json>"]  open a file from the sidebar
 //   ["click", "<css/playwright selector>"]   ["text", "<visible text to click>"]
 //   ["fill", "<selector>", "<value>"]  (presses Enter after)   ["scroll", <px>]   ["wait", <ms>]
-//   ["key", "<key, e.g. Escape>"]
+//   ["key", "<key, e.g. Escape>"]   ["scheme", "dark"|"light"]  (emulate prefers-color-scheme)
 //   ["shot", "<name>"]   ["eval", "<js expression>"]  (result printed)
 //
 // Linux needs Chromium's shared libraries. Without root they can be unpacked with
@@ -88,6 +88,17 @@ const TOUR = [
   ['wait', 300],
   ['shot', '19-backup-compare'],
   ['key', 'Escape'],
+  // Dark color scheme: main view, amber model hint, sidebar, migrate dialog.
+  ['scheme', 'dark'],
+  ['nav', 'oh-my-opencode.json'],
+  ['shot', '20-dark-main'],
+  ['nav', '.claude/settings.json'],
+  ['shot', '21-dark-claude'],
+  ['nav', 'oh-my-opencode.json'],
+  ['text', '5.x로 옮기기'],
+  ['shot', '22-dark-migrate-dialog'],
+  ['click', ".modal button:has-text('취소')"],
+  ['scheme', 'light'],
 ];
 
 const steps = stepsFile ? JSON.parse(readFileSync(stepsFile, 'utf8')) : TOUR;
@@ -142,6 +153,7 @@ try {
         await el.press('Enter');
       } else if (action === 'scroll') await win.evaluate((px) => document.querySelector('.target-body')?.scrollTo(0, px), Number(a));
       else if (action === 'key') await win.keyboard.press(String(a));
+      else if (action === 'scheme') await win.emulateMedia({ colorScheme: String(a) });
       else if (action === 'wait') await win.waitForTimeout(Number(a));
       else if (action === 'eval') console.log(`eval ${a} →`, await win.evaluate(a));
       else if (action === 'shot') {

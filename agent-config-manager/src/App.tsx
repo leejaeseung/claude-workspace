@@ -118,8 +118,8 @@ export default function App() {
                     <div className="scope">{SCOPE_LABEL[scope]}</div>
                     {ts.map((t) => (
                       <button key={t.id} type="button" className={`nav ${target?.id === t.id ? 'on' : ''} ${t.exists ? '' : 'missing'}`} onClick={() => (target?.id === t.id || confirmLeave()) && select(t.id)} title={t.path}>
-                        <span>{t.label}</span>
-                        {t.readonly ? <span className="small">🔒</span> : !t.exists ? <span className="small muted">없음</span> : null}
+                        <span title={t.label}>{t.label}</span>
+                        {t.readonly ? <span className="nav-badge" title="읽기 전용 파일입니다">읽기 전용</span> : !t.exists ? <span className="nav-badge muted">없음</span> : null}
                       </button>
                     ))}
                   </div>
