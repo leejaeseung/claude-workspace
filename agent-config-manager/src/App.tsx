@@ -1,3 +1,4 @@
+import { projectStatusLine } from './lib/projectcheck';
 import { useCallback, useRef, useEffect, useMemo, useState } from 'react';
 
 import { TargetView } from './components/TargetView';
@@ -98,6 +99,9 @@ export default function App() {
             <div className="muted small" title={list.project}>
               {list.project.replace(list.home, '~')}
             </div>
+          ) : null}
+          {list?.projectStatus ? (
+            <div className={`small ${projectStatusLine(list.projectStatus).bad ? 'warn-text' : 'muted'}`}>{projectStatusLine(list.projectStatus).text}</div>
           ) : null}
         </div>
 

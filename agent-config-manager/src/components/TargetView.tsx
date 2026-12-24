@@ -1,3 +1,4 @@
+import { newFileNotice } from '../lib/projectcheck';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api, BridgeError, type Target, type ToolId } from '../lib/api';
@@ -487,7 +488,7 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
           onConfirm={() => restore(comparing.name, true)}
         />
       ) : null}
-      {reviewing && loaded ? <DiffDialog before={loaded.base} after={reviewText} saving={saving} onCancel={() => setReviewing(false)} onConfirm={save} /> : null}
+      {reviewing && loaded ? <DiffDialog before={loaded.base} after={reviewText} saving={saving} note={!loaded.exists ? newFileNotice(target, shortPath) : undefined} onCancel={() => setReviewing(false)} onConfirm={save} /> : null}
     </div>
   );
 }

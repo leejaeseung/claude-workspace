@@ -242,3 +242,52 @@ test('backups: saves within the same millisecond never overwrite each other\'s b
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('new project file: refuses a missing project folder, allows one new subfolder, reports folder status', async () => {
+  const { mkdtemp, mkdir: mk, stat: st } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join: j } = await import('node:path');
+  const { projectStatus } = await import('../electron/core/fileops.ts');
+  const base = await mkdtemp(j(tmpdir(), 'acm-proj-'));
+  const backups = j(base, 'backups');
+  const root = j(base, 'proj');
+  const mkT = (path: string) => ({ id: 'claude.project.settings', tool: 'claude', scope: 'project', label: 'x', kind: 'json', schema: null, readonly: false, path, exists: false }) as never;
+
+  // Missing project folder: nothing is created.
+  const t1 = mkT(j(root, '.claude', 'settings.json'));
+  await assert.rejects(writeTarget(t1, '{}', hashOf(null), backups, root), (e: WriteError) => e.code === 'noproject');
+  await assert.rejects(st(root));
+  // No project selected at all.
+  await assert.rejects(writeTarget(t1, '{}', hashOf(null), backups, null), (e: WriteError) => e.code === 'noproject');
+
+  // Existing project folder: one new subfolder (.claude) is fine.
+  await mk(root);
+  await writeTarget(t1, '{}', hashOf(null), backups, root);
+  assert.ok((await st(j(root, '.claude', 'settings.json'))).isFile());
+  // Two new levels are refused.
+  const t2 = mkT(j(root, 'a', 'b', 'c.json'));
+  await assert.rejects(writeTarget(t2, '{}', hashOf(null), backups, root), (e: WriteError) => e.code === 'noproject');
+
+  const s = await projectStatus(root);
+  assert.deepEqual([s.exists, s.writable, s.folders], [true, true, ['.claude']]);
+  assert.deepEqual(await projectStatus(j(base, 'nope')), { exists: false, writable: false, folders: [] });
+});
+
+test('restore: a deleted project file can be restored from its backup (project folder exists)', async () => {
+  const { mkdtemp, mkdir: mk, rm: rmf, readFile: rf } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join: j } = await import('node:path');
+  const base = await mkdtemp(j(tmpdir(), 'acm-proj-'));
+  const backups = j(base, 'backups');
+  const root = j(base, 'proj');
+  await mk(root);
+  const path = j(root, 'CLAUDE.md');
+  const mkT = (exists: boolean) => ({ id: 'claude.project.memory', tool: 'claude', scope: 'project', label: 'x', kind: 'markdown', schema: null, readonly: false, path, exists }) as never;
+  const w1 = await writeTarget(mkT(false), 'v1\n', hashOf(null), backups, root); // root-level new file is allowed
+  const w2 = await writeTarget(mkT(true), 'v2\n', w1.hash, backups, root);
+  const [name] = await listBackups(mkT(true), backups);
+  await rmf(path);
+  const r = await restoreBackup(mkT(false), name, hashOf(null), backups, root);
+  assert.equal(await rf(path, 'utf8'), 'v1\n');
+  assert.ok(r.hash && w2.hash);
+});

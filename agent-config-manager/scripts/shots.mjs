@@ -99,6 +99,13 @@ const TOUR = [
   ['shot', '22-dark-migrate-dialog'],
   ['click', ".modal button:has-text('취소')"],
   ['scheme', 'light'],
+  // Last, because the unsaved edit would trigger a leave-confirm on navigation. New project file: raw-edit a file that does not exist yet; the save review says it will be created.
+  ['nav', 'proj/CLAUDE.local.md'],
+  ['fill', 'textarea', '# 메모\n'],
+  ['key', 'Control+s'],
+  ['wait', 300],
+  ['shot', '23-new-file-review'],
+  ['key', 'Escape'],
 ];
 
 const steps = stepsFile ? JSON.parse(readFileSync(stepsFile, 'utf8')) : TOUR;

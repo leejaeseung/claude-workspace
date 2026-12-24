@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron';
 
 import { closeAction } from './core/closeguard.ts';
-import { koreanFsError, listBackups, readBackup, readTarget, restoreBackup, WriteError, writeTarget } from './core/fileops.ts';
+import { koreanFsError, listBackups, projectStatus, readBackup, readTarget, restoreBackup, WriteError, writeTarget } from './core/fileops.ts';
 import { findTarget, resolveTargets, type Env } from './core/registry.ts';
 
 const backupRoot = () => join(app.getPath('userData'), 'backups');
@@ -108,7 +108,7 @@ function registerIpc() {
   });
 
   ipcMain.handle('targets:list', () =>
-    guarded(async () => ({ project, recentProjects: state.recentProjects, targets: resolveTargets(env()), home: homedir() })),
+    guarded(async () => ({ project, projectStatus: project ? await projectStatus(project) : null, recentProjects: state.recentProjects, targets: resolveTargets(env()), home: homedir() })),
   );
 
   ipcMain.handle('target:read', (_e, id: unknown) =>
@@ -121,7 +121,7 @@ function registerIpc() {
   ipcMain.handle('target:write', (_e, id: unknown, text: unknown, expectedHash: unknown) =>
     guarded(async () => {
       if (typeof text !== 'string' || typeof expectedHash !== 'string') throw new Error('잘못된 요청입니다');
-      return writeTarget(target(id), text, expectedHash, backupRoot());
+      return writeTarget(target(id), text, expectedHash, backupRoot(), project);
     }),
   );
 
@@ -137,7 +137,7 @@ function registerIpc() {
   ipcMain.handle('target:restore', (_e, id: unknown, name: unknown, expectedHash: unknown) =>
     guarded(async () => {
       if (typeof name !== 'string' || typeof expectedHash !== 'string') throw new Error('잘못된 요청입니다');
-      return restoreBackup(target(id), name, expectedHash, backupRoot());
+      return restoreBackup(target(id), name, expectedHash, backupRoot(), project);
     }),
   );
 

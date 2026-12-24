@@ -17,8 +17,15 @@ export interface Target {
   exists: boolean;
 }
 
+export interface ProjectStatus {
+  exists: boolean;
+  writable: boolean;
+  folders: string[];
+}
+
 export interface TargetList {
   project: string | null;
+  projectStatus: ProjectStatus | null;
   recentProjects: string[];
   targets: Target[];
   home: string;

@@ -16,8 +16,7 @@
 - [high·S] 4.x→5.x 옮기기 시 disabled_agents·agents 이름 변환(metis→plan-consultant 등) 업스트림 확인 후 반영, 옮긴 키 5.x 스키마 검증 — product·omoc-power·safety, 2026-12-23
 - [low·S] 사용 토글 aria-pressed·설명 텍스트, 상세 카드 고정 필드와 전체 설정 중복 제거, 미설정 행 고정 필드 초기화 시 빈 {} 정리 — 검증자 A·B, 2026-12-23
 - [med·S] 충돌 문구("원본 탭에서 복사")와 실제 화면 흐름 불일치, "내 편집 복사" 버튼 — safety, 2026-12-21
-- [high·S] 프로젝트 선택 시 폴더 존재·쓰기 가능 점검, 새 파일(.claude/settings.json 등) 처음 만들 때 확인창(팀 공유 파일 안내) — safety, 2026-12-22
-- [med·S] 관리형 설정 경로가 macOS 고정(registry.ts MANAGED_DIR), Linux·Windows 경로는 업스트림 확인 후 분기 — safety, 2026-12-22
+- [med·S] 관리형 설정 경로가 macOS 고정(registry.ts MANAGED_DIR), Linux·Windows 경로는 업스트림 확인 후 분기(평가자 경로는 기억 기반이라 미반영) — safety·visual-design·omoc-power·newcomer, 2026-12-22, 2026-12-25
 - [med·S] Claude Code 안내 문구(bypassPermissions·우선순위 등) 업스트림 문서와 대조·완화 — safety, 2026-12-22
 - [med·S] 이번 변경 전에 쌓인 프로젝트 범위 백업(`backups/<tool>/<id>/`)이 새 폴더 규칙 때문에 목록에 안 보임. 구 위치 폴백 또는 이전 필요. 프로젝트 폴더를 옮기면 같은 현상 — 검증자 B, 2026-12-20
 - [low·S] Cmd+R 새로고침 메뉴는 제거했지만 렌더러 비정상 종료·개발자 도구 새로고침은 미보호. main의 상태 머신(forceClose·quitting)은 테스트 없음 — 검증자 B, 2026-12-20 22:25
@@ -42,6 +41,9 @@
 - [low·S] 사이드바 도구 그룹 구분선, 보조 글자 대비·크기 상향, `disabled*` 키 한글 라벨 — visual-design, 2026-12-20(밤)
 - [low·S] 에이전트 상세 카드 맨 위 "기본값으로" 범위 표기 보완 — 검증자 A, 2026-12-20(밤)
 
+- [low·S] `.mcp.json`·CLAUDE.local.md 저장 때 비밀 값/.gitignore 주의 문구, bypassPermissions 안내 문구 완화 — safety, 2026-12-25
+- [low·S] 새 파일 안내문 줄바꿈·강조(핵심 경고가 묻힘), 프로젝트 점검 줄 글자 대비, 폴더 없음 경고 화면 TOUR 단계, 점검 줄 아래 "폴더 없음" 상태에서 새 파일 안내 대신 즉시 경고 — 검증자 A·B, 2026-12-25
+- [low·S] 가드 테스트 보강: 루트 직속 파일(CLAUDE.md·.mcp.json)·프로젝트 경로가 파일인 경우·쓰기 불가 폴더 — 검증자 B, 2026-12-25
 - [med·S] 사이드바: 잘린 이름은 title 툴팁뿐, 선택 항목의 "없음" 배지 대비, 도구 설명·그룹 접기("설정 파일 없음" 접기) — newcomer·product·visual-design, 2026-12-24
 - [med·S] 옮기기 대화상자 "더 보기" 안에 4.x 복귀 주의가 있어 놓치기 쉬움, "옮기기"가 실제로는 복사라는 용어 정리(여러 곳), "주석 보존" 문구를 폼 편집 한정으로 좁히기, 저장·복원 알림 문구(백업 보관 한도·복원 직전 백업) — safety, 2026-12-24
 - [med·M] 헤더 세로 공간 축소(경로+설명 한 줄, 5.x 배너 슬림화, 저장 알림과 백업 패널 합치기) — newcomer high·product·visual-design, 2026-12-24
@@ -56,11 +58,23 @@ product 평가자 등이 제안한 새 기능입니다. 테마 1(새 기능) 실
 - [med·M] 설정 진단: 스키마에 없는 키, 잘못된 값, 4.x 파일 안의 5.x 전용 키를 목록으로 보여 주고 바로 고치기 — 2026-12-20
 - [med·S] 백업 비교에 "전체 보기" 토글(생략 줄 수 표시), 복원 후 포커스 복귀 — visual-design·검증자 A, 2026-12-23
 - [med·S] 에이전트 모델 일괄 교체(표 위 한 줄, 영향 행 미리보기, 한 번의 편집) — product, 2026-12-23
-- [high·M] Claude Code 유효값(병합) 읽기 전용 보기: managed/local/project/user 출처 칩 — product, 2026-12-22
-- [med·M] opencode.json(plugin·model·provider)·`~/.claude/agents|commands`·pi models.json 연동(모델 후보로 사용) — omoc-power·product·newcomer, 2026-12-22
+- [high·M] Claude Code 유효값(병합) 읽기 전용 보기: managed/local/project/user 출처 칩. 최소 단위는 프로젝트 화면 행에 "다른 범위에도 설정됨(값)" 칩(읽기 전용, 이미 읽은 파일끼리 비교). 어느 쪽이 이기는지는 업스트림 문서 확인 전에는 단정하지 않기 — product·omoc-power·newcomer·visual-design, 2026-12-22, 2026-12-25 재확인
+- [med·M] 새 편집 대상 파일: `.claude/agents|commands|skills/*.md`(프런트매터 폼, 처음엔 읽기·본문 편집), `~/.claude/keybindings.json`, pi SYSTEM.md·keybindings.json·프로젝트 `.pi/models.json`, opencode.json(plugin·model·small_model; provider는 키 이름만 추출해 모델 후보로, 비밀 값 가림) — product·omoc-power·newcomer·visual-design·safety, 2026-12-22, 2026-12-25 재확인
+- [med·M] Claude 설정 주요 항목에 훅(hooks) 그룹(이벤트별 matcher·command 목록) — omoc-power, 2026-12-25
 - [med·L] 프로필(프리셋) 저장·전환: 에이전트 모델 조합을 이름 붙여 저장 — 2026-12-20
 
 ## 실행 기록
+
+### 2026-12-25 02:42 KST (자동)
+
+- 테마: 5 범위 확장. 평가 5명 평균 ≈3.7 (가독 4.0, 찾기 3.0, 편집 4.0, 안전 3.6, omoc 4.0). 평가자 대부분이 스크린샷 2~4장만 열고 코드 위주로 판단. 검증 A(시각) 4/4/4/4.5/4, 검증 B(코드) 정확성 4·안전 5·회귀 3→수정 후 해결·테스트 3→보강. 둘 다 "나아짐".
+- 고친 것:
+  1. 프로젝트 폴더 점검: 프로젝트 선택 칸 아래 "폴더 확인됨 · .claude .pi …" 한 줄(없음·쓰기 불가는 경고색). 읽기 전용 `projectStatus` — 해결 (5명 전원)
+  2. 없는 프로젝트 파일 첫 저장 확인창에 "새 파일을 만듭니다…" 안내(공유 파일은 git 커밋 대상, 개인 파일은 .gitignore 확인) — 해결 (safety·omoc-power·newcomer·visual-design). TOUR 23 추가
+  3. 프로젝트 폴더가 없거나 두 단계 이상 새 폴더가 필요하면 폴더를 만들지 않고 저장 거부(`noproject`). 백업·해시·원자적 쓰기는 그대로 — 해결 (safety). 검증 B 지적(삭제된 프로젝트 파일의 백업 복원이 막힘)은 `restoreBackup`에 프로젝트 경로 전달로 수정, 테스트 추가
+- 고르지 않음: 다른 범위 값 칩/병합 보기(M, 업스트림 우선순위 확인 필요), 새 지원 파일(agents·commands·skills·opencode.json 등, M), 관리형 경로 플랫폼 분기(경로를 기억에 의존해 보류), 사이드바 접기, .mcp.json 비밀 값 문구.
+- 테스트 49개, 타입 검사, 빌드 통과, 화면 23장 오류 없음. shots.mjs의 새 파일 단계는 이탈 확인창 때문에 TOUR 맨 끝에 둠.
+- 남은 과제 변화: 프로젝트 폴더 점검 항목 제거, 새 항목 4건 추가.
 
 ### 2026-12-24 18:39 KST (자동)
 

@@ -108,3 +108,13 @@ test('backupTime: parses the UTC stamp in backup names, falls back to the raw na
   assert.equal(backupLabel('weird-name.json'), 'weird-name.json');
   assert.match(backupLabel('2026-12-20T09-34-12-345Z-a.json'), /^2026-12-20 \d\d:34$|^2026-12-2[01] \d\d:\d\d$/);
 });
+
+test('projectcheck: status line and new-file notice wording', async () => {
+  const { projectStatusLine, newFileNotice } = await import('../src/lib/projectcheck.ts');
+  assert.equal(projectStatusLine({ exists: false, writable: false, folders: [] }).bad, true);
+  assert.equal(projectStatusLine({ exists: true, writable: false, folders: [] }).bad, true);
+  assert.match(projectStatusLine({ exists: true, writable: true, folders: ['.git', '.claude'] }).text, /\.git \.claude/);
+  assert.match(newFileNotice({ scope: 'project', label: '', id: 'claude.project.settings' }, '~/p/.claude/settings.json'), /팀과 공유/);
+  assert.match(newFileNotice({ scope: 'project', label: '', id: 'claude.project.local' }, '~/p/x'), /\.gitignore/);
+  assert.doesNotMatch(newFileNotice({ scope: 'user', label: '', id: 'claude.user.settings' }, '~/x'), /팀/);
+});

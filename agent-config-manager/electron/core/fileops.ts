@@ -1,7 +1,8 @@
 // Reading and writing config files safely: conflict check, backup, syntax check, atomic replace.
 import { createHash } from 'node:crypto';
-import { chmod, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
+import { constants } from 'node:fs';
+import { access, chmod, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
 
 import { parse, printParseErrorCode, type ParseError } from 'jsonc-parser';
 
@@ -38,7 +39,7 @@ export async function readTarget(t: Target): Promise<ReadResult> {
 export class WriteError extends Error {
   constructor(
     message: string,
-    readonly code: 'readonly' | 'conflict' | 'syntax' | 'missing',
+    readonly code: 'readonly' | 'conflict' | 'syntax' | 'missing' | 'noproject',
   ) {
     super(message);
   }
@@ -86,7 +87,7 @@ export interface WriteResult {
  * agent itself, changed it after we loaded it). Backs up the old content first and replaces the file
  * atomically.
  */
-export async function writeTarget(t: Target, text: string, expectedHash: string, backupRoot: string): Promise<WriteResult> {
+export async function writeTarget(t: Target, text: string, expectedHash: string, backupRoot: string, projectRoot?: string | null): Promise<WriteResult> {
   if (t.readonly) throw new WriteError('읽기 전용 파일입니다.', 'readonly');
   const err = syntaxError(text, t.kind);
   if (err) throw new WriteError(`저장하지 않았습니다: ${err}`, 'syntax');
@@ -95,6 +96,9 @@ export async function writeTarget(t: Target, text: string, expectedHash: string,
   if (current.hash !== expectedHash) {
     throw new WriteError('불러온 뒤에 다른 프로그램(Claude Code·OpenCode 등)이 이 파일을 바꿨습니다. 아무것도 덮어쓰지 않았습니다. "다시 불러오기"를 누르면 지금 편집한 내용이 사라지니, 필요하면 먼저 "내 편집 복사"로 보관하세요.', 'conflict');
   }
+
+  // A new project file must not conjure a whole folder tree (a vanished or mistyped project folder).
+  if (t.scope === 'project' && current.text === null) await assertProjectFolder(t, projectRoot ?? null);
 
   // Write through symlinks (dotfiles managers): replace the real file, keep the link.
   const real = await realpath(t.path).catch(() => t.path);
@@ -138,6 +142,41 @@ export async function writeTarget(t: Target, text: string, expectedHash: string,
   return { hash: hashOf(text), backupPath };
 }
 
+/**
+ * Creating a project-scope file is allowed only when the project folder exists and is a directory, and
+ * the file's own folder is that folder or a direct child of it (".claude", ".pi", ...).
+ */
+export async function assertProjectFolder(t: Target, projectRoot: string | null): Promise<void> {
+  const isDir = async (p: string) => (await stat(p).catch(() => null))?.isDirectory() ?? false;
+  const fail = (m: string) => {
+    throw new WriteError(`저장하지 않았습니다: ${m}`, 'noproject');
+  };
+  if (!projectRoot) return fail('프로젝트 폴더가 선택되지 않았습니다.');
+  projectRoot = resolve(projectRoot);
+  if (!(await isDir(projectRoot))) return fail(`프로젝트 폴더가 없습니다(${projectRoot}). 폴더를 옮기거나 지웠다면 프로젝트를 다시 선택하세요.`);
+  const dir = resolve(dirname(t.path));
+  if (dir !== projectRoot && dirname(dir) !== projectRoot && !(await isDir(dir))) {
+    return fail('프로젝트 폴더 안에 여러 단계의 새 폴더를 만들어야 해서 거부했습니다.');
+  }
+}
+
+export interface ProjectStatus {
+  exists: boolean;
+  writable: boolean;
+  /** Which of the tools' folders already exist in the project. */
+  folders: string[];
+}
+
+/** Read-only check of a chosen project folder, shown beside the project picker. */
+export async function projectStatus(dir: string): Promise<ProjectStatus> {
+  const isDir = async (p: string) => (await stat(p).catch(() => null))?.isDirectory() ?? false;
+  if (!(await isDir(dir))) return { exists: false, writable: false, folders: [] };
+  const writable = await access(dir, constants.W_OK).then(() => true, () => false);
+  const folders: string[] = [];
+  for (const f of ['.git', '.claude', '.pi', '.opencode', '.omo']) if (await isDir(join(dir, f))) folders.push(f);
+  return { exists: true, writable, folders };
+}
+
 async function modeOf(path: string): Promise<number> {
   try {
     return (await stat(path)).mode & 0o777;
@@ -168,10 +207,10 @@ export async function readBackup(t: Target, name: string, backupRoot: string): P
 }
 
 /** Restores a backup (by file name from listBackups) through the same safe write path. */
-export async function restoreBackup(t: Target, name: string, expectedHash: string, backupRoot: string): Promise<WriteResult> {
+export async function restoreBackup(t: Target, name: string, expectedHash: string, backupRoot: string, projectRoot?: string | null): Promise<WriteResult> {
   if (!(await listBackups(t, backupRoot)).includes(name) || name !== basename(name)) {
     throw new WriteError('없는 백업입니다.', 'missing');
   }
   const text = await readFile(join(backupDir(t, backupRoot), name), 'utf8');
-  return writeTarget(t, text, expectedHash, backupRoot);
+  return writeTarget(t, text, expectedHash, backupRoot, projectRoot);
 }
