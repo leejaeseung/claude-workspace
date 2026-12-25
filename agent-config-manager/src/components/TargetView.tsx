@@ -165,6 +165,14 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
     [commit],
   );
 
+  const onBatch = useCallback(
+    (edits: [Path, unknown][]) => {
+      commit((t) => edits.reduce((acc, [p, v]) => setAt(acc, p, v), t));
+      setNotice(null);
+    },
+    [commit],
+  );
+
   const onRename = useCallback(
     (objPath: Path, from: string, to: string) => {
       try {
@@ -179,8 +187,8 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
 
   const models = useMemo(() => modelsIn(parsed.value), [parsed.value]);
   const ctx: FieldCtx | null = useMemo(
-    () => (schema ? { root: schema, schemaId: target.schema ?? '', readonly: target.readonly, onSet, onRename, focus, models, data: parsed.value } : null),
-    [schema, target.schema, target.readonly, onSet, onRename, focus, models, parsed.value],
+    () => (schema ? { root: schema, schemaId: target.schema ?? '', readonly: target.readonly, onSet, onBatch, onRename, focus, models, data: parsed.value } : null),
+    [schema, target.schema, target.readonly, onSet, onBatch, onRename, focus, models, parsed.value],
   );
 
   // oh-my-opencode file → its omo.jsonc; omo.jsonc → the oh-my-opencode file it can import from.
@@ -467,7 +475,7 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
         </footer>
       ) : null}
 
-      {adding && schema ? <AddSettingDialog root={schema} value={parsed.value} onPick={(e, exists) => pickSetting(e.path, exists, e.schema)} onClose={() => setAdding(false)} /> : null}
+      {adding && schema ? <AddSettingDialog root={schema} labels={curated} value={parsed.value} onPick={(e, exists) => pickSetting(e.path, exists, e.schema)} onClose={() => setAdding(false)} /> : null}
       {migrating && migrateFrom && migrateTo ? (
         <MigrateDialog
           source={migrateFrom}

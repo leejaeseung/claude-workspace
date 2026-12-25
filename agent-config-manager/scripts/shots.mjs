@@ -68,6 +68,12 @@ const TOUR = [
   ['fill', "tr:has-text('explore') input.cell", 'google/gemini-3-prp'],
   ['eval', `document.querySelector("tr:has(strong) input.cell.warn")?.title ?? 'NO WARNING'`],
   ['shot', '12-model-hint'],
+  // Bulk model replace: pick a model, type the new one, preview, apply as one edit.
+  ['select', '.bulk-model select', 'openai/gpt-5.2'],
+  ['fill', '.bulk-model input', 'openai/gpt-5.3'],
+  ['shot', '26-bulk-model-preview'],
+  ['click', '.bulk-model button'],
+  ['shot', '27-bulk-model-applied'],
   // Keyboard: Ctrl+S opens the save review (never writes); Esc closes it; Tab shows the focus ring.
   ['key', 'Control+s'],
   ['wait', 300],
@@ -166,6 +172,7 @@ try {
     try {
       if (action === 'nav') await win.locator(`button.nav[title$="${a}"]`).first().click();
       else if (action === 'click') await win.locator(a).first().click({ timeout: 5000 });
+      else if (action === 'select') await win.locator(a).first().selectOption(String(b), { timeout: 5000 });
       else if (action === 'text') await win.getByText(a, { exact: false }).first().click({ timeout: 5000 });
       else if (action === 'fill') {
         const el = win.locator(a).first();

@@ -880,3 +880,12 @@ button.primary:focus-visible {
 .search-big:focus-visible {
   outline-offset: 0;
 }
+
+/* Text hint under a model cell. Wraps (break-all) so it can never widen the model column. */
+.model-hint { contain: inline-size; font-size: 11px; line-height: 1.25; margin-top: 2px; color: var(--warn); font-weight: 600; word-break: break-all; }
+.model-hint .link { font-size: 11px; padding: 0; margin-left: 4px; font-weight: 600; word-break: break-all; text-align: left; }
+.palette-key strong { margin-right: 6px; }
+
+.bulk-model { gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0 8px; font-size: 12px; }
+.bulk-model select, .bulk-model input { width: auto; min-width: 180px; max-width: 280px; }
+.bulk-hit { font-size: 12px; }

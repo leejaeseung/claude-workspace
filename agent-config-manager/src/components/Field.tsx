@@ -13,6 +13,8 @@ export interface FieldCtx {
   schemaId: string;
   readonly: boolean;
   onSet: (path: Path, value: unknown) => void;
+  /** Applies several sets as ONE undo step (each still goes through jsonc-parser, so comments survive). */
+  onBatch: (edits: [Path, unknown][]) => void;
   /** Renames a key of the object at `objPath`, keeping its position. */
   onRename: (objPath: Path, from: string, to: string) => void;
   /** Setting to scroll to and open (after "설정 추가"). */

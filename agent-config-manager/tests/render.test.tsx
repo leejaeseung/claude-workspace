@@ -51,7 +51,7 @@ const SAMPLE: Record<string, unknown> = {
 
 for (const [id, root] of SCHEMAS) {
   test(`renders every top-level field of ${id}`, () => {
-    const ctx: FieldCtx = { root, schemaId: id, readonly: false, onSet: () => {}, onRename: () => {} };
+    const ctx: FieldCtx = { root, schemaId: id, readonly: false, onSet: () => {}, onBatch: () => {}, onRename: () => {} };
     const props = resolve(root, root).properties ?? {};
     let html = 0;
     for (const value of [{}, SAMPLE[id]]) {
@@ -71,7 +71,7 @@ for (const [id, root] of SCHEMAS) {
 
 test('secrets render as password inputs, enums as selects', () => {
   const [, root] = SCHEMAS[0];
-  const ctx: FieldCtx = { root, schemaId: 'claude-settings', readonly: false, onSet: () => {}, onRename: () => {} };
+  const ctx: FieldCtx = { root, schemaId: 'claude-settings', readonly: false, onSet: () => {}, onBatch: () => {}, onRename: () => {} };
   const env = renderToString(<Field ctx={ctx} schema={schemaAt(root, ['env'])} path={['env']} value={{ ANTHROPIC_API_KEY: 'sk-secret' }} />);
   assert.match(env, /type="password"/);
   const mode = renderToString(<Field ctx={ctx} schema={schemaAt(root, ['permissions', 'defaultMode'])} path={['permissions', 'defaultMode']} value="plan" />);
@@ -81,7 +81,7 @@ test('secrets render as password inputs, enums as selects', () => {
 
 test('permission lists get the rule builder; maps get rename/duplicate and templates', () => {
   const [, claude] = SCHEMAS[0];
-  const ctx: FieldCtx = { root: claude, schemaId: 'claude-settings', readonly: false, onSet: () => {}, onRename: () => {} };
+  const ctx: FieldCtx = { root: claude, schemaId: 'claude-settings', readonly: false, onSet: () => {}, onBatch: () => {}, onRename: () => {} };
   const allow = renderToString(<Field ctx={ctx} schema={schemaAt(claude, ['permissions', 'allow'])} path={['permissions', 'allow']} value={['Bash(ls)']} />);
   assert.match(allow, /규칙 추가/);
   const env = renderToString(<Field ctx={ctx} schema={schemaAt(claude, ['env'])} path={['env']} value={{ FOO: '1' }} />);
@@ -97,14 +97,14 @@ test('permission lists get the rule builder; maps get rename/duplicate and templ
 
 test('read-only files show no add/delete controls', () => {
   const [, claude] = SCHEMAS[0];
-  const ctx: FieldCtx = { root: claude, schemaId: 'claude-settings', readonly: true, onSet: () => {}, onRename: () => {} };
+  const ctx: FieldCtx = { root: claude, schemaId: 'claude-settings', readonly: true, onSet: () => {}, onBatch: () => {}, onRename: () => {} };
   const out = renderToString(<Field ctx={ctx} schema={schemaAt(claude, ['env'])} path={['env']} value={{ FOO: '1' }} />);
   assert.doesNotMatch(out, /이름 바꾸기|삭제|추가/);
 });
 
 test('oh-my-opencode: agents render as a table, long off-lists as chips', () => {
   const root = load('oh-my-opencode.schema.json');
-  const ctx: FieldCtx = { root, schemaId: 'omoc', readonly: false, onSet: () => {}, onRename: () => {}, models: ['openai/gpt-5.2'] };
+  const ctx: FieldCtx = { root, schemaId: 'omoc', readonly: false, onSet: () => {}, onBatch: () => {}, onRename: () => {}, models: ['openai/gpt-5.2'] };
   const value = SAMPLE.omoc as Record<string, unknown>;
   const agents = renderToString(<Field ctx={ctx} schema={schemaAt(root, ['agents'])} path={['agents']} value={value.agents} />);
   assert.match(agents, /class="agent-table"/);

@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { moveActive } from '../lib/focus';
 import { useModal } from '../lib/useModal';
-import { flattenSchema, isInternalKey, searchSettings, type SettingEntry } from '../lib/flatten';
+import { flattenSchema, isInternalKey, searchSettings, withLabels, type SettingEntry } from '../lib/flatten';
 import { getAt, type Path } from '../lib/jsonc';
 import type { Schema } from '../lib/schema';
+import type { CuratedGroup } from '../lib/curated';
 
 const KIND_LABEL: Record<SettingEntry['widget'], string> = {
   boolean: '켜기/끄기',
@@ -20,8 +21,8 @@ const KIND_LABEL: Record<SettingEntry['widget'], string> = {
   json: 'JSON',
 };
 
-export function AddSettingDialog({ root, value, onPick, onClose }: { root: Schema; value: unknown; onPick: (e: SettingEntry, exists: boolean) => void; onClose: () => void }) {
-  const entries = useMemo(() => flattenSchema(root), [root]);
+export function AddSettingDialog({ root, value, labels, onPick, onClose }: { root: Schema; labels?: CuratedGroup[]; value: unknown; onPick: (e: SettingEntry, exists: boolean) => void; onClose: () => void }) {
+  const entries = useMemo(() => withLabels(flattenSchema(root), labels), [root, labels]);
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
   const results = useMemo(() => searchSettings(entries, query), [entries, query]);
@@ -48,7 +49,7 @@ export function AddSettingDialog({ root, value, onPick, onClose }: { root: Schem
           aria-controls="palette-listbox"
           aria-activedescendant={results[index] ? `palette-opt-${index}` : undefined}
           aria-label="설정 검색"
-          placeholder="추가하거나 찾을 설정 검색 (예: model, 권한, theme, env)"
+          placeholder="추가하거나 찾을 설정 검색 (예: model, 권한, 테마, env)"
           value={query}
           spellCheck={false}
           onChange={(e) => setQuery(e.target.value)}
@@ -66,6 +67,7 @@ export function AddSettingDialog({ root, value, onPick, onClose }: { root: Schem
             return (
               <button key={e.key} id={`palette-opt-${i}`} role="option" aria-selected={i === index} tabIndex={-1} type="button" className={`palette-item ${i === index ? 'on' : ''}`} onMouseEnter={() => setIndex(i)} onClick={() => pick(e)}>
                 <span className="palette-key">
+                  {e.label ? <strong>{e.label}</strong> : null}
                   <code>{e.key}</code>
                   <span className="badge">{KIND_LABEL[e.widget]}</span>
                   {set ? <span className="badge">설정됨 · 이동</span> : null}

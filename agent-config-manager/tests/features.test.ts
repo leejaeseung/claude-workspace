@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { flattenSchema, isInternalKey, searchSettings } from '../src/lib/flatten.ts';
+import { flattenSchema, isInternalKey, searchSettings, withLabels } from '../src/lib/flatten.ts';
 import { copyName, getAt, parseLoose, renameKey, setAt } from '../src/lib/jsonc.ts';
 import { buildRule, MAP_PRESETS } from '../src/lib/presets.ts';
 import { mismatch, schemaAt, widgetFor, type Schema } from '../src/lib/schema.ts';
@@ -75,4 +75,12 @@ test('searchSettings lists app-written internal keys after real settings', () =>
   assert.ok(firstInternal > 0);
   assert.ok(top.slice(firstInternal).every((e) => isInternalKey(e)));
   assert.ok(!isInternalKey(top[0]));
+});
+
+test('searchSettings finds a key by its Korean label once labels are attached', () => {
+  const entries = withLabels(flattenSchema(claude), [{ fields: [{ path: ['permissions', 'defaultMode'], label: '기본 권한 모드' }] }]);
+  const hit = searchSettings(entries, '권한 모드');
+  assert.equal(hit[0].key, 'permissions.defaultMode');
+  assert.equal(hit[0].label, '기본 권한 모드');
+  assert.equal(searchSettings(flattenSchema(claude), '권한 모드').length, 0);
 });

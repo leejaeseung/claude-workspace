@@ -118,3 +118,30 @@ test('projectcheck: status line and new-file notice wording', async () => {
   assert.match(newFileNotice({ scope: 'project', label: '', id: 'claude.project.local' }, '~/p/x'), /\.gitignore/);
   assert.doesNotMatch(newFileNotice({ scope: 'user', label: '', id: 'claude.user.settings' }, '~/x'), /팀/);
 });
+
+import { modelCheck } from '../src/lib/models.ts';
+
+test('modelCheck offers a suggestion only for near-miss ids from the same file', () => {
+  const known = ['google/gemini-3-pro', 'openai/gpt-5.1'];
+  const c = modelCheck('google/gemini-3-prp', known);
+  assert.equal(c?.label, '오타 의심');
+  assert.equal(c?.suggestion, 'google/gemini-3-pro');
+  assert.equal(modelCheck('gemini', known)?.suggestion, undefined);
+  assert.equal(modelCheck('openai/gpt-5.2', known), null);
+});
+
+import { rowsWithModel } from '../src/lib/models.ts';
+
+test('rowsWithModel matches the exact model only', () => {
+  const e = { a: { model: 'x/y' }, b: { model: 'x/y2' }, c: {}, d: 'x/y' };
+  assert.deepEqual(rowsWithModel(e, 'x/y'), ['a']);
+});
+
+import { setAt as setAtBatch } from '../src/lib/jsonc.ts';
+
+test('chained setAt edits (bulk model replace) keep comments', () => {
+  const src = '{\n  // main agent\n  "agents": { "a": { "model": "x/y" }, // keep\n    "b": { "model": "x/y" } }\n}\n';
+  const out = [['agents', 'a', 'model'], ['agents', 'b', 'model']].reduce((t, p) => setAtBatch(t, p, 'x/z'), src);
+  assert.ok(out.includes('// main agent') && out.includes('// keep'));
+  assert.equal((out.match(/x\/z/g) ?? []).length, 2);
+});

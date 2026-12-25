@@ -17,12 +17,21 @@ function distance(a: string, b: string): number {
   return prev[b.length];
 }
 
-/** Returns a Korean hint when the id looks wrong, or null. `known` = other model ids seen in the file. */
-export function modelHint(value: string, known: readonly string[]): string | null {
+export interface ModelCheck {
+  /** Short text shown under the cell (never colour only). */
+  label: string;
+  /** Full explanation for the tooltip. */
+  message: string;
+  /** A model id from the same file that the value probably meant. */
+  suggestion?: string;
+}
+
+/** Returns a Korean check result when the id looks wrong, or null. `known` = other model ids seen in the file. */
+export function modelCheck(value: string, known: readonly string[]): ModelCheck | null {
   const v = value.trim();
   if (!v) return null;
-  if (/\s/.test(v)) return '모델 ID에 공백이 있습니다. 오타일 수 있습니다.';
-  if (!v.includes('/') || v.startsWith('/') || v.endsWith('/')) return '보통 "provider/model" 형식입니다 (예: anthropic/claude-opus-4-5). 의도한 값이면 그대로 두세요.';
+  if (/\s/.test(v)) return { label: '공백이 있음', message: '모델 ID에 공백이 있습니다. 오타일 수 있습니다.' };
+  if (!v.includes('/') || v.startsWith('/') || v.endsWith('/')) return { label: 'provider/model 형식 확인', message: '보통 "provider/model" 형식입니다 (예: anthropic/claude-opus-4-5). 의도한 값이면 그대로 두세요.' };
   if (known.includes(v)) return null;
   let best: string | null = null;
   let bestD = 3;
@@ -33,5 +42,17 @@ export function modelHint(value: string, known: readonly string[]): string | nul
     const d = distance(v.toLowerCase(), k.toLowerCase());
     if (d < bestD) (bestD = d), (best = k);
   }
-  return best ? `이 파일의 다른 모델 "${best}"과(와) 거의 같습니다. 오타일 수 있습니다.` : null;
+  return best ? { label: '오타 의심', message: `이 파일의 다른 모델 "${best}"과(와) 거의 같습니다. 오타일 수 있습니다.`, suggestion: best } : null;
+}
+
+export function modelHint(value: string, known: readonly string[]): string | null {
+  return modelCheck(value, known)?.message ?? null;
+}
+
+/** Rows of an agents/categories map whose `model` equals `from` (exact match; the caller edits only those). */
+export function rowsWithModel(entries: Record<string, unknown>, from: string): string[] {
+  return Object.keys(entries).filter((k) => {
+    const e = entries[k];
+    return !!e && typeof e === 'object' && (e as Record<string, unknown>).model === from;
+  });
 }

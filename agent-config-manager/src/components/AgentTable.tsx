@@ -1,7 +1,7 @@
 // agents / categories of oh-my-opencode and omo.jsonc as one table: a row per agent with the
 // settings people change most (model, reasoning, temperature, on/off). "자세히" opens every field.
-import { modelHint } from '../lib/models';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { modelCheck, rowsWithModel } from '../lib/models';
+import { Fragment, useEffect, useId, useMemo, useState } from 'react';
 
 import type { Path } from '../lib/jsonc';
 import { getAt } from '../lib/jsonc';
@@ -79,6 +79,7 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
           <option key={m} value={m} />
         ))}
       </datalist>
+      {!ro && configured.length > 0 ? <BulkModel obj={obj} path={path} ctx={ctx} listId={listId} /> : null}
       {rows.length === 0 ? (
         <div className="muted empty-note">
           아직 바꾼 {kind === 'agents' ? '에이전트' : '카테고리'}가 없습니다. 모두 플러그인 기본 모델을 씁니다.
@@ -212,6 +213,46 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
   );
 }
 
+/** "모델 바꾸기: A → B": one undo step; only rows whose model is exactly A change. */
+function BulkModel({ obj, path, ctx, listId }: { obj: Record<string, unknown>; path: Path; ctx: FieldCtx; listId: string }) {
+  const used = useMemo(() => [...new Set(Object.values(obj).map((e) => (isObj(e) && typeof e.model === 'string' ? e.model : '')).filter(Boolean))], [obj]);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  if (used.length === 0) return null;
+  const cur = used.includes(from) ? from : '';
+  const hit = cur ? rowsWithModel(obj, cur) : [];
+  const target = to.trim();
+  const ok = hit.length > 0 && target !== '' && target !== cur;
+  return (
+    <div className="row bulk-model">
+      <span className="muted">모델 일괄 바꾸기</span>
+      <select className="input cell" aria-label="바꿀 모델" value={cur} onChange={(e) => setFrom(e.target.value)}>
+        <option value="">현재 모델 선택</option>
+        {used.map((m) => (
+          <option key={m} value={m}>
+            {m} ({rowsWithModel(obj, m).length})
+          </option>
+        ))}
+      </select>
+      <span aria-hidden>→</span>
+      <input className="input cell code" aria-label="새 모델" list={listId} placeholder="새 모델 (provider/model)" value={to} spellCheck={false} autoComplete="off" onChange={(e) => setTo(e.target.value)} />
+      <button
+        type="button"
+        disabled={!ok}
+        title={hit.length ? `바뀌는 행: ${hit.join(', ')} (⌘Z 한 번으로 되돌립니다)` : '바꿀 모델을 먼저 고르세요'}
+        onClick={() => {
+          ctx.onBatch(hit.map((n) => [[...path, n, 'model'], target] as [Path, unknown]));
+          setFrom('');
+          setTo('');
+        }}
+      >
+        {hit.length ? `${hit.length}개 행 바꾸기` : '바꾸기'}
+      </button>
+      {hit.length ? <span className="muted bulk-hit">{hit.join(', ')}</span> : null}
+    </div>
+  );
+}
+
 function CellText({ value, placeholder, listId, known, readonly, onCommit }: { value: unknown; placeholder: string; listId: string; known?: string[]; readonly: boolean; onCommit: (v: string | undefined) => void }) {
   const cur = typeof value === 'string' ? value : '';
   const [draft, setDraft] = useState(cur);
@@ -222,11 +263,15 @@ function CellText({ value, placeholder, listId, known, readonly, onCommit }: { v
     onCommit(t || undefined);
   };
   // Hint only (border + tooltip, so the column stays as wide as before); never blocks saving.
-  const hint = known ? modelHint(cur, known.filter((k) => k !== cur)) : null;
+  const check = known ? modelCheck(cur, known.filter((k) => k !== cur)) : null;
+  const hint = check?.message ?? null;
+  const hintId = useId();
   return (
+    <>
     <input
       className={`input cell code${hint ? ' warn' : ''}`}
       title={hint ?? undefined}
+      aria-describedby={check ? hintId : undefined}
       value={draft}
       list={listId}
       placeholder={placeholder}
@@ -237,6 +282,17 @@ function CellText({ value, placeholder, listId, known, readonly, onCommit }: { v
       onBlur={commit}
       onKeyDown={(e) => e.key === 'Enter' && commit()}
     />
+    {check ? (
+      <div className="model-hint" id={hintId} title={check.message}>
+        <span>⚠ {check.label}</span>
+        {check.suggestion && !readonly ? (
+          <button type="button" className="link" onClick={() => onCommit(check.suggestion)}>
+            → {check.suggestion} 적용
+          </button>
+        ) : null}
+      </div>
+    ) : null}
+    </>
   );
 }
 

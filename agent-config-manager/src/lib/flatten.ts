@@ -10,6 +10,8 @@ export interface SettingEntry {
   deprecated: boolean;
   widget: Widget['kind'];
   schema: Schema;
+  /** Korean label from the curated "주요 설정" list, when the key has one. */
+  label?: string;
 }
 
 const MAX_ENTRIES = 5000;
@@ -45,11 +47,19 @@ export function flattenSchema(root: Schema, maxDepth = 3): SettingEntry[] {
   return out;
 }
 
+/** Attaches the Korean labels of curated groups to the entries with the same key. */
+export function withLabels(entries: SettingEntry[], groups: readonly { fields: readonly { path: Path; label: string }[] }[] | undefined): SettingEntry[] {
+  if (!groups) return entries;
+  const byKey = new Map<string, string>();
+  for (const g of groups) for (const f of g.fields) byKey.set(f.path.join('.'), f.label);
+  return entries.map((e) => (byKey.has(e.key) ? { ...e, label: byKey.get(e.key) } : e));
+}
+
 /** Keys the tools write themselves (changelog markers, one-time notices); listed after real settings. */
 const INTERNAL_KEY = /^(lastChangelogVersion|radiusIntroShown|extensionChangelogVersions)$/;
 export const isInternalKey = (e: SettingEntry) => INTERNAL_KEY.test(String(e.path[e.path.length - 1]));
 
-/** Ranks entries for a query: key prefix, then key substring, then description. */
+/** Ranks entries for a query: key prefix, Korean label, key substring, then description. */
 export function searchSettings(entries: SettingEntry[], query: string, limit = 60): SettingEntry[] {
   const q = query.trim().toLowerCase();
   if (!q) {
@@ -62,9 +72,11 @@ export function searchSettings(entries: SettingEntry[], query: string, limit = 6
     const key = e.key.toLowerCase();
     const last = String(e.path[e.path.length - 1]).toLowerCase();
     const desc = e.description.toLowerCase();
+    const label = (e.label ?? '').toLowerCase();
     let score = 0;
     for (const w of words) {
       if (last.startsWith(w)) score += 6;
+      else if (label.includes(w)) score += 5;
       else if (key.includes(w)) score += 4;
       else if (desc.includes(w)) score += 1;
       else {
