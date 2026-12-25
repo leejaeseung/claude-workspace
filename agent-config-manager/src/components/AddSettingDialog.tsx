@@ -2,6 +2,8 @@
 // value and shown in the "전체 설정" tab.
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { moveActive } from '../lib/focus';
+import { useModal } from '../lib/useModal';
 import { flattenSchema, isInternalKey, searchSettings, type SettingEntry } from '../lib/flatten';
 import { getAt, type Path } from '../lib/jsonc';
 import type { Schema } from '../lib/schema';
@@ -24,6 +26,8 @@ export function AddSettingDialog({ root, value, onPick, onClose }: { root: Schem
   const [index, setIndex] = useState(0);
   const results = useMemo(() => searchSettings(entries, query), [entries, query]);
   const listRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModal(dialogRef);
   const isSet = (p: Path) => getAt(value, p) !== undefined;
 
   useEffect(() => setIndex(0), [query]);
@@ -35,28 +39,32 @@ export function AddSettingDialog({ root, value, onPick, onClose }: { root: Schem
 
   return (
     <div className="modal-back" onClick={onClose}>
-      <div className="modal palette" role="dialog" aria-modal="true" aria-label="설정 찾기·추가" onClick={(e) => e.stopPropagation()}>
+      <div className="modal palette" ref={dialogRef} role="dialog" aria-modal="true" aria-label="설정 찾기·추가" onClick={(e) => e.stopPropagation()}>
         <input
           className="input search-big"
           autoFocus
+          role="combobox"
+          aria-expanded={results.length > 0}
+          aria-controls="palette-listbox"
+          aria-activedescendant={results[index] ? `palette-opt-${index}` : undefined}
           aria-label="설정 검색"
           placeholder="추가하거나 찾을 설정 검색 (예: model, 권한, theme, env)"
           value={query}
           spellCheck={false}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'ArrowDown') (e.preventDefault(), setIndex((i) => Math.min(i + 1, results.length - 1)));
-            if (e.key === 'ArrowUp') (e.preventDefault(), setIndex((i) => Math.max(i - 1, 0)));
+            if (e.key === 'ArrowDown') (e.preventDefault(), setIndex((i) => moveActive(i, results.length, 1)));
+            if (e.key === 'ArrowUp') (e.preventDefault(), setIndex((i) => moveActive(i, results.length, -1)));
             if (e.key === 'Enter') pick(results[index]);
             if (e.key === 'Escape') onClose();
           }}
         />
-        <div className="palette-list" ref={listRef}>
-          {results.length === 0 ? <div className="muted pad">검색 결과가 없습니다. 스키마에 없는 키는 원본 탭에서 추가하세요.</div> : null}
+        <div className="palette-list" id="palette-listbox" role="listbox" aria-label="검색 결과" ref={listRef}>
+          {results.length === 0 ? <div className="muted pad" role="status">검색 결과가 없습니다. 스키마에 없는 키는 원본 탭에서 추가하세요.</div> : null}
           {results.map((e, i) => {
             const set = isSet(e.path);
             return (
-              <button key={e.key} type="button" className={`palette-item ${i === index ? 'on' : ''}`} onMouseEnter={() => setIndex(i)} onClick={() => pick(e)}>
+              <button key={e.key} id={`palette-opt-${i}`} role="option" aria-selected={i === index} tabIndex={-1} type="button" className={`palette-item ${i === index ? 'on' : ''}`} onMouseEnter={() => setIndex(i)} onClick={() => pick(e)}>
                 <span className="palette-key">
                   <code>{e.key}</code>
                   <span className="badge">{KIND_LABEL[e.widget]}</span>

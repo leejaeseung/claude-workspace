@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, BridgeError, type Target, type ToolId } from '../lib/api';
 import { CURATED } from '../lib/curated';
 import { hotkeyAction } from '../lib/hotkeys';
+import { useModal } from '../lib/useModal';
 import { getAt, isSecretKey, lineDiff, parseLoose, renameKey, setAt, type Path } from '../lib/jsonc';
 import { resolve, schemaAt, widgetFor, type Schema } from '../lib/schema';
 import { loadSchema } from '../lib/schemas';
@@ -191,23 +192,29 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
   const canAdd = !!schema && !target.readonly && !isMarkdown && target.id !== 'claude.user.state';
 
   // ⌘K: add a setting. ⌘S: open the save review (never writes directly). ⌘Z / ⇧⌘Z: undo / redo form edits.
-  const hotRef = useRef({ canAdd, dirty, readonly: target.readonly, saving, modalOpen: reviewing || adding || migrating || comparing !== null });
-  hotRef.current = { canAdd, dirty, readonly: target.readonly, saving, modalOpen: reviewing || adding || migrating || comparing !== null };
+  const canTabs = !isMarkdown && !!target.schema;
+  const tabList: Tab[] = curated ? ['main', 'all', 'raw'] : ['all', 'raw'];
+  const hotRef = useRef({ canTabs, tabList, canAdd, dirty, readonly: target.readonly, saving, modalOpen: reviewing || adding || migrating || comparing !== null });
+  hotRef.current = { canTabs, tabList, canAdd, dirty, readonly: target.readonly, saving, modalOpen: reviewing || adding || migrating || comparing !== null };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       const action = hotkeyAction({
-        key: e.code === 'KeyS' ? 's' : e.key, // IME layouts report other characters for the S key
+        key: e.code === 'KeyS' ? 's' : /^Digit[123]$/.test(e.code) ? e.code.slice(5) : e.key, // IME layouts report other characters for the S key
         shift: e.shiftKey,
         mod: e.metaKey || e.ctrlKey,
         repeat: e.repeat,
         inTextField: el.tagName === 'INPUT' || el.tagName === 'TEXTAREA',
         ...hotRef.current,
       });
+      const { tabList: tabs } = hotRef.current;
       if ((e.code === 'KeyS' || e.key.toLowerCase() === 's') && (e.metaKey || e.ctrlKey)) e.preventDefault();
       if (action === 'none') return;
       e.preventDefault();
-      if (action === 'add') setAdding(true);
+      if (action === 'tab1' || action === 'tab2' || action === 'tab3') {
+        const t = tabs[Number(action.slice(3)) - 1];
+        if (t) setTab(t);
+      } else if (action === 'add') setAdding(true);
       else if (action === 'review') (setReviewText(textRef.current), setReviewing(true));
       else if (action === 'undo') undo();
       else redo();
@@ -393,17 +400,19 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
 
       {!isMarkdown && target.schema ? (
         <nav className="tabs">
+          <div role="tablist" aria-label="보기" style={{ display: 'contents' }}>
           {curated ? (
-            <button type="button" className={tab === 'main' ? 'on' : ''} onClick={() => setTab('main')}>
+            <button type="button" role="tab" aria-selected={tab === 'main'} className={tab === 'main' ? 'on' : ''} onClick={() => setTab('main')}>
               주요 설정
             </button>
           ) : null}
-          <button type="button" className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all')}>
+          <button type="button" role="tab" aria-selected={tab === 'all'} className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all')}>
             전체 설정
           </button>
-          <button type="button" className={tab === 'raw' ? 'on' : ''} onClick={() => setTab('raw')}>
+          <button type="button" role="tab" aria-selected={tab === 'raw'} className={tab === 'raw' ? 'on' : ''} onClick={() => setTab('raw')}>
             원본
           </button>
+          </div>
           {tab === 'all' ? <input className="input search" placeholder="키 이름·설명 검색" value={query} onChange={(e) => setQuery(e.target.value)} /> : null}
           {canAdd ? (
             <button type="button" className={`primary add-btn ${tab === 'all' ? '' : 'push'}`} onClick={() => setAdding(true)} title="⌘K">
@@ -585,9 +594,11 @@ function DiffDialog({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [saving, onCancel]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModal(dialogRef);
   return (
-    <div className="modal-back" onClick={onCancel}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="diff-title" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-back" onClick={() => !saving && onCancel()}>
+      <div className="modal" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="diff-title" onClick={(e) => e.stopPropagation()}>
         <h2 id="diff-title">
           {title} <span className="muted">+{added} −{removed}줄</span>
         </h2>

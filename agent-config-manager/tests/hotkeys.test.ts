@@ -28,3 +28,11 @@ test('hotkeyAction: text fields keep their own undo, palette needs canAdd', () =
   assert.equal(act({ key: 'k', inTextField: true }), 'add');
   assert.equal(act({ key: 'k', canAdd: false }), 'none');
 });
+
+test('hotkeyAction: mod+1/2/3 switch tabs only when a tab bar exists and no dialog is open', () => {
+  assert.equal(act({ key: '2', canTabs: true }), 'tab2');
+  assert.equal(act({ key: '1', canTabs: true, inTextField: true }), 'tab1');
+  assert.equal(act({ key: '3' }), 'none');
+  assert.equal(act({ key: '3', canTabs: true, modalOpen: true }), 'none');
+  assert.equal(act({ key: '1', canTabs: true, mod: false }), 'none');
+});

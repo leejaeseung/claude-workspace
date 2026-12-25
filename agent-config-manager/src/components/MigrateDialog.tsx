@@ -1,11 +1,12 @@
 // oh-my-opencode (4.x) → oh-my-openagent (5.x): preview what moves into omo.jsonc, then save it
 // through the normal write path (hash check, backup, atomic write). The old file is never touched.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { api, type Target } from '../lib/api';
 import { lineDiff, parseLoose } from '../lib/jsonc';
 import { mergeIntoOmo, planFromLegacy } from '../lib/migrate';
 import { labelFor } from '../lib/omoc';
+import { useModal } from '../lib/useModal';
 
 interface Props {
   source: Target;
@@ -72,18 +73,20 @@ export function MigrateDialog({ source, dest, home, onClose, onDone }: Props) {
   // Esc closes the dialog.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !e.isComposing && !saving) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, saving]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModal(dialogRef);
 
   const topAdded = result && !('error' in result) ? [...new Set(result.merged.added.map((p) => String(p[1])))] : [];
   const diff = result && !('error' in result) && dst ? lineDiff(dst.text, result.merged.text) : [];
 
   return (
-    <div className="modal-back" onClick={onClose}>
-      <div className="modal migrate" role="dialog" aria-modal="true" aria-label="oh-my-openagent 5.x로 옮기기" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-back" onClick={() => !saving && onClose()}>
+      <div className="modal migrate" ref={dialogRef} role="dialog" aria-modal="true" aria-label="oh-my-openagent 5.x로 옮기기" onClick={(e) => e.stopPropagation()}>
         <h2>oh-my-openagent(5.x)로 옮기기</h2>
         <div className="migrate-paths">
           <code>{short(source.path, home)}</code> → <code>{short(dest.path, home)}</code> 의 <code>[opencode]</code> 블록

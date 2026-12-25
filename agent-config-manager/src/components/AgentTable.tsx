@@ -136,6 +136,8 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
                         type="button"
                         className={`toggle ${disabled || listedOff ? '' : 'on'}`}
                         disabled={ro}
+                        aria-pressed={!(disabled || listedOff)}
+                        aria-label={`${name} 사용`}
                         title={
                           listedOff
                             ? `disabled_agents 목록에 있어 꺼져 있습니다. 누르면 그 목록에서 ${name}을(를) 뺍니다${disabled ? ' (disable: true는 그대로)' : ''}`

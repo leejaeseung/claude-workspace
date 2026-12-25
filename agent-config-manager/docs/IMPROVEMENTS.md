@@ -8,11 +8,11 @@
 
 평가에서 나왔지만 아직 고치지 않은 문제입니다. 다음 실행이 우선 후보로 봅니다. 형식: `- [심각도·작업량] 내용 — 근거, 지적자, 처음 나온 날`
 
-- [med·M] 대화상자 포커스 가두기·닫을 때 포커스 복귀, 팔레트 combobox/listbox·aria-activedescendant, 탭 role=tab, 색에만 의존하는 경고에 텍스트 병기, 아이콘 버튼 aria-label — 5명, 2026-12-22
+- [low·S] 접근성 잔여: 탭 tabpanel·aria-controls·←→ 이동(roving tabindex), 색에만 의존하는 경고(모델 오타 호박색 테두리)에 텍스트 병기, 아이콘·행 버튼 aria-label, 단축키 힌트 표기(kbd, 플랫폼별 Ctrl/⌘)·`?` 도움말, window.confirm을 앱 대화상자로, `useModal` DOM 테스트 — 5명·검증자 A·B, 2026-12-25
+- [low·S] 원본 편집기 Tab 키가 공백 삽입에 갇힘(Esc로 이동 모드), 팔레트 항목 클릭 후 Esc가 input 밖이면 안 닫힘, 백업 비교 DiffDialog는 되돌리기 중에도 닫힘 — safety·검증자 B, 2026-12-25
 - [med·M] 큰 스키마 렌더 성능: 먼저 큰 픽스처로 입력 지연 측정, 이후 Field memo·텍스트 입력 blur/디바운스·content-visibility·Math.random id를 useId로 — 5명, 2026-12-22
-- [low·S] MigrateDialog Esc는 저장 중에도 닫힘(DiffDialog처럼 가드), reviewText 스냅샷 컴포넌트 테스트 없음, ⌘1/2/3 탭 전환 — 검증자 B, 2026-12-22
+- [low·S] reviewText 스냅샷 컴포넌트 테스트 없음 — 검증자 B, 2026-12-22
 - [low·S] 백업 비교 대화상자: 닫을 때 포커스 복귀, 안내문 aria-describedby, 비활성 되돌리기 버튼 title, "⋯"에 생략 줄 수 — 검증자 A·B, 2026-12-23
-- [high·S] 행 "전체 기본값"이 상세 카드에만 보이는 키(fallback_models·prompt_append 등)까지 확인 없이 지움: 키 수 표시+확인 — safety, 2026-12-23
 - [high·S] 4.x→5.x 옮기기 시 disabled_agents·agents 이름 변환(metis→plan-consultant 등) 업스트림 확인 후 반영, 옮긴 키 5.x 스키마 검증 — product·omoc-power·safety, 2026-12-23
 - [low·S] 사용 토글 aria-pressed·설명 텍스트, 상세 카드 고정 필드와 전체 설정 중복 제거, 미설정 행 고정 필드 초기화 시 빈 {} 정리 — 검증자 A·B, 2026-12-23
 - [med·S] 충돌 문구("원본 탭에서 복사")와 실제 화면 흐름 불일치, "내 편집 복사" 버튼 — safety, 2026-12-21
@@ -64,6 +64,16 @@ product 평가자 등이 제안한 새 기능입니다. 테마 1(새 기능) 실
 - [med·L] 프로필(프리셋) 저장·전환: 에이전트 모델 조합을 이름 붙여 저장 — 2026-12-20
 
 ## 실행 기록
+
+### 2026-12-25 18:41 KST (자동)
+
+- 테마: 6 키보드·접근성·성능. 평가 5명 평균 ≈3.8 (가독 4.0, 찾기 3.1, 편집 3.8, 안전 4.0, omoc 4.0). 평가자는 스크린샷 3장 안팎만 열고 코드 위주로 판단. 검증 A(시각·동작) 4/4/4/4/4, 검증 B(코드) 정확성 4·안전 5·회귀 4·접근성 3.5·테스트 3. 둘 다 "나아짐", 회귀 없음(low 1건은 바로 수정).
+- 고친 것:
+  1. 대화상자 3종(팔레트·저장 확인·옮기기) Tab 포커스 가두기와 닫을 때 opener로 포커스 복귀(`useModal`, 순수 함수 `nextFocusIndex` 테스트). 옮기기·저장 확인은 저장 중 Esc·바깥 클릭으로 닫히지 않음 — 해결 (5명 전원). 검증 B 지적(포커스가 body로 빠지면 가두기 풀림)은 window 리스너로 수정
+  2. ARIA: 팔레트 combobox/listbox/option+aria-activedescendant, 탭 tablist/tab/aria-selected, 사용 토글 aria-pressed·이름 — 해결(탭 방향키·tabpanel은 남김) (5명)
+  3. ⌘/Ctrl+1·2·3 탭 전환(`hotkeyAction`, 모달 중·Shift 무시, 테스트) — 해결 (product·visual-design·newcomer). TOUR 24·25 추가
+- 고르지 않음: 큰 스키마 성능(5명 모두 "측정 먼저" — 픽스처 없음), 모델 일괄 교체, 4.x→5.x 이름 변환(업스트림 확인 필요), 원본 편집기 Tab 함정.
+- 테스트 52개, 타입 검사, 빌드 통과, 화면 26장 오류 없음. 남은 과제: 접근성 항목 축소 갱신, 신규 1건, 이미 해결된 "전체 기본값" 항목 제거.
 
 ### 2026-12-25 02:42 KST (자동)
 
