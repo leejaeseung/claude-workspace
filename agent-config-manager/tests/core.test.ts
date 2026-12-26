@@ -291,3 +291,43 @@ test('restore: a deleted project file can be restored from its backup (project f
   assert.equal(await rf(path, 'utf8'), 'v1\n');
   assert.ok(r.hash && w2.hash);
 });
+
+test('conflict recovery: re-reading the disk hash lets my edits overwrite, with the disk content backed up', async () => {
+  await sandbox(async (home, backups) => {
+    const dir = join(home, '.claude');
+    await mkdir(dir, { recursive: true });
+    const path = join(dir, 'settings.json');
+    await writeFile(path, '{"a":1}');
+    const t = findTarget({ home, project: null }, 'claude.user.settings')!;
+    const loaded = await readTarget(t);
+    await writeFile(path, '{"a":2}'); // someone else changes the file
+    await assert.rejects(writeTarget(t, '{"a":3}', loaded.hash, backups), (e: WriteError) => e.code === 'conflict' && /디스크와 비교/.test(e.message));
+    assert.equal(await readFile(path, 'utf8'), '{"a":2}'); // nothing overwritten
+
+    const fresh = await readTarget(t); // what "compare" does
+    await writeFile(path, '{"a":4}'); // changes again before the user confirms
+    await assert.rejects(writeTarget(t, '{"a":3}', fresh.hash, backups), (e: WriteError) => e.code === 'conflict');
+
+    const again = await readTarget(t);
+    const r = await writeTarget(t, '{"a":3}', again.hash, backups);
+    assert.equal(await readFile(path, 'utf8'), '{"a":3}');
+    assert.equal(await readFile(r.backupPath!, 'utf8'), '{"a":4}');
+  });
+});
+
+test('write: a failed write leaves no new backup and does not rotate old ones out', async () => {
+  await sandbox(async (home, backups) => {
+    const dir = join(home, '.claude');
+    await mkdir(dir, { recursive: true });
+    const path = join(dir, 'settings.json');
+    await writeFile(path, '{"a":1}');
+    const t = findTarget({ home, project: null }, 'claude.user.settings')!;
+    await writeFile(path, '{"a":1}');
+    const before = await listBackups(t, backups);
+    // A directory squatting on the temp file name makes the write fail after the backup step.
+    await mkdir(join(dir, `.settings.json.${process.pid}.tmp`));
+    await assert.rejects(writeTarget(t, '{"a":2}', hashOf('{"a":1}'), backups));
+    assert.equal(await readFile(path, 'utf8'), '{"a":1}');
+    assert.deepEqual(await listBackups(t, backups), before);
+  });
+});

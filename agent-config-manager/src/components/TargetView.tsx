@@ -63,6 +63,9 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
   // Message of the last save conflict; the "copy my edits" button shows only while that exact error is displayed.
   const [conflictMsg, setConflictMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Disk content re-read after a save conflict, shown against my edits; overwriting uses this hash, so a
+  // further change on disk still conflicts.
+  const [conflictCmp, setConflictCmp] = useState<{ text: string; hash: string; exists: boolean } | null>(null);
   const [query, setQuery] = useState('');
   const [backups, setBackups] = useState<string[] | null>(null);
   const [comparing, setComparing] = useState<{ name: string; text: string } | null>(null);
@@ -267,6 +270,39 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
     }
   };
 
+  const openConflictCompare = async () => {
+    try {
+      const r = await api.read(target.id);
+      setConflictCmp({ text: r.text ?? '', hash: r.hash, exists: r.text !== null });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  // Overwrites the file with my edits after the conflict compare. The normal write path backs up the disk
+  // content first and still checks the hash read for the comparison.
+  const overwriteAfterConflict = async () => {
+    if (!conflictCmp) return;
+    setSaving(true);
+    try {
+      const r = await api.write(target.id, text, conflictCmp.hash);
+      setLoaded({ base: text, hash: r.hash, exists: true });
+      setConflictCmp(null);
+      setConflictMsg(null);
+      setError(null);
+      setBackups(null);
+      setNotice(r.backupPath ? '내 편집으로 덮어썼습니다. 그 전 디스크 내용은 백업해 두었습니다.' : '새 파일을 만들었습니다.');
+      onSaved();
+    } catch (e) {
+      setConflictCmp(null);
+      const msg = e instanceof Error ? e.message : String(e);
+      setConflictMsg(e instanceof BridgeError && e.code === 'conflict' ? msg : null);
+      setError(msg);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const showBackups = async () => {
     try {
       setBackups(await api.backups(target.id));
@@ -350,6 +386,11 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
       {error ? (
         <div className="banner error">
           {error}{' '}
+          {error === conflictMsg ? (
+            <button type="button" className="link" title="디스크의 현재 내용과 내 편집을 비교하고, 원하면 내 편집으로 덮어씁니다(그 전 디스크 내용은 백업)" onClick={openConflictCompare}>
+              디스크와 비교
+            </button>
+          ) : null}{' '}
           {error === conflictMsg ? (
             <button
               type="button"
@@ -503,6 +544,19 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
           cancelLabel="닫기"
           onCancel={() => setComparing(null)}
           onConfirm={() => restore(comparing.name, true)}
+        />
+      ) : null}
+      {conflictCmp ? (
+        <DiffDialog
+          before={conflictCmp.text}
+          after={text}
+          saving={saving}
+          title="디스크와 내 편집 비교"
+          note={`− 줄은 지금 디스크(${shortPath})에 있는 내용, + 줄은 내 편집입니다. 덮어쓰면 − 줄은 사라집니다.${conflictCmp.exists ? ' 그 전 디스크 내용은 백업으로 남습니다. 백업에는 비밀 값이 들어 있을 수 있습니다.' : ' 디스크에 파일이 없어(삭제됨) 새 파일로 만들어지며 백업은 없습니다.'}`}
+          confirmLabel="내 편집으로 덮어쓰기"
+          cancelLabel="닫기"
+          onCancel={() => setConflictCmp(null)}
+          onConfirm={overwriteAfterConflict}
         />
       ) : null}
       {reviewing && loaded ? <DiffDialog before={loaded.base} after={reviewText} saving={saving} note={!loaded.exists ? newFileNotice(target, shortPath) : undefined} onCancel={() => setReviewing(false)} onConfirm={save} /> : null}

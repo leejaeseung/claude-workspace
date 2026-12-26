@@ -94,7 +94,7 @@ export async function writeTarget(t: Target, text: string, expectedHash: string,
 
   const current = await readTarget(t);
   if (current.hash !== expectedHash) {
-    throw new WriteError('불러온 뒤에 다른 프로그램(Claude Code·OpenCode 등)이 이 파일을 바꿨습니다. 아무것도 덮어쓰지 않았습니다. "다시 불러오기"를 누르면 지금 편집한 내용이 사라지니, 필요하면 먼저 "내 편집 복사"로 보관하세요.', 'conflict');
+    throw new WriteError('불러온 뒤에 다른 프로그램(Claude Code·OpenCode 등)이 이 파일을 바꿨습니다. 아무것도 덮어쓰지 않았습니다. "디스크와 비교"로 차이를 보고 내 편집으로 덮어쓸 수 있습니다(그 전 디스크 내용은 백업됩니다). "다시 불러오기"를 누르면 지금 편집한 내용이 사라지니, 필요하면 먼저 "내 편집 복사"로 보관하세요.', 'conflict');
   }
 
   // A new project file must not conjure a whole folder tree (a vanished or mistyped project folder).
@@ -127,7 +127,6 @@ export async function writeTarget(t: Target, text: string, expectedHash: string,
         if ((e as NodeJS.ErrnoException).code !== 'EEXIST' || n >= 999) throw e;
       }
     }
-    await pruneBackups(dir);
   }
 
   await mkdir(dirname(real), { recursive: true });
@@ -136,9 +135,15 @@ export async function writeTarget(t: Target, text: string, expectedHash: string,
     await writeFile(tmp, text, { mode: await modeOf(real) });
     await rename(tmp, real);
   } catch (e) {
-    await rm(tmp, { force: true });
+    await rm(tmp, { force: true }).catch(() => {});
+    // The save failed (read-only folder, full disk, ...): the file is unchanged, so don't leave a duplicate
+    // backup behind that would push an older, useful one out of the rotation.
+    if (backupPath) await rm(backupPath, { force: true }).catch(() => {});
     throw e;
   }
+  // Rotate only after a successful write.
+  // A rotation failure must not turn a completed save into a reported failure.
+  if (backupPath) await pruneBackups(dirname(backupPath)).catch(() => {});
   return { hash: hashOf(text), backupPath };
 }
 
