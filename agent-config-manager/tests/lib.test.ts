@@ -145,3 +145,17 @@ test('chained setAt edits (bulk model replace) keep comments', () => {
   assert.ok(out.includes('// main agent') && out.includes('// keep'));
   assert.equal((out.match(/x\/z/g) ?? []).length, 2);
 });
+
+import { fallbackCount, fallbackList, fallbackValue } from '../src/lib/models.ts';
+
+test('fallback helpers handle string, list and object shapes', () => {
+  assert.deepEqual(fallbackList(undefined), []);
+  assert.deepEqual(fallbackList('a/b'), ['a/b']);
+  assert.deepEqual(fallbackList(['a/b', 'c/d']), ['a/b', 'c/d']);
+  assert.equal(fallbackList(['a/b', { model: 'c/d' }]), null);
+  assert.equal(fallbackCount('a/b'), 1);
+  assert.equal(fallbackCount([{ model: 'x' }, 'y']), 2);
+  assert.equal(fallbackCount(undefined), 0);
+  assert.equal(fallbackValue([' ', '']), undefined);
+  assert.deepEqual(fallbackValue([' a/b ', 'c/d']), ['a/b', 'c/d']);
+});

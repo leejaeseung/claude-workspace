@@ -74,6 +74,13 @@ const TOUR = [
   ['shot', '26-bulk-model-preview'],
   ['click', '.bulk-model button'],
   ['shot', '27-bulk-model-applied'],
+  // fallback_models line editor: add two entries (Enter), badge shows in the table row.
+  ['click', "tr:has-text('oracle') button:has-text('자세히')"],
+  ['fill', '.fallback-editor input', 'openai/gpt-5.2'],
+  ['key', 'Enter'],
+  ['fill', '.fallback-editor input', 'google/gemini-3-pro'],
+  ['key', 'Enter'],
+  ['shot', '28-fallback-editor'],
   // Keyboard: Ctrl+S opens the save review (never writes); Esc closes it; Tab shows the focus ring.
   ['key', 'Control+s'],
   ['wait', 300],

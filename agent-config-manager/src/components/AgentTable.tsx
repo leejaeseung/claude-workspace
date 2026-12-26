@@ -1,6 +1,6 @@
 // agents / categories of oh-my-opencode and omo.jsonc as one table: a row per agent with the
 // settings people change most (model, reasoning, temperature, on/off). "자세히" opens every field.
-import { modelCheck, rowsWithModel } from '../lib/models';
+import { fallbackCount, fallbackList, fallbackValue, modelCheck, rowsWithModel } from '../lib/models';
 import { Fragment, useEffect, useId, useMemo, useState } from 'react';
 
 import type { Path } from '../lib/jsonc';
@@ -117,6 +117,11 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
                     </td>
                     <td>
                       <CellText value={entry.model} placeholder="기본 모델" listId={listId} known={ctx.models} readonly={ro} onCommit={(v) => setField(name, 'model', v)} />
+                      {fallbackCount(entry.fallback_models) ? (
+                        <div className="muted fallback-badge" title="자세히에서 fallback_models를 편집합니다">
+                          + 대체 모델 {fallbackCount(entry.fallback_models)}개
+                        </div>
+                      ) : null}
                     </td>
                     <td>
                       <select className="input cell" disabled={ro} value={typeof entry[rKey] === 'string' ? (entry[rKey] as string) : ''} onChange={(e) => setField(name, rKey, e.target.value || undefined)}>
@@ -181,9 +186,13 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
                   {open === name ? (
                     <tr className="detail">
                       <td colSpan={6}>
-                        {PINNED.filter((k) => k in props).map((k) => (
-                          <Field key={k} ctx={ctx} schema={props[k]} path={[...path, name, k]} value={entry[k]} label={k} depth={1} />
-                        ))}
+                        {PINNED.filter((k) => k in props).map((k) =>
+                          k === 'fallback_models' && fallbackList(entry[k]) ? (
+                            <FallbackEditor key={k} value={entry[k]} listId={listId} known={ctx.models} readonly={ro} onChange={(v) => setField(name, k, v)} />
+                          ) : (
+                            <Field key={k} ctx={ctx} schema={props[k]} path={[...path, name, k]} value={entry[k]} label={k} depth={1} />
+                          ),
+                        )}
                         <Field ctx={ctx} schema={entrySchema} path={[...path, name]} value={obj[name]} label={`${name} 전체 설정`} depth={1} defaultOpen />
                       </td>
                     </tr>
@@ -202,7 +211,14 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
         ) : null}
         {!ro ? (
           <span className="row push">
-            <input className="input narrow" value={draft} placeholder={kind === 'agents' ? '다른 에이전트 이름' : '새 카테고리 이름'} spellCheck={false} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+            <datalist id={`${listId}-names`}>
+              {Object.keys(known)
+                .filter((n) => !(n in obj))
+                .map((n) => (
+                  <option key={n} value={n} />
+                ))}
+            </datalist>
+            <input className="input narrow" list={`${listId}-names`} autoComplete="off" value={draft} placeholder={kind === 'agents' ? '다른 에이전트 이름' : '새 카테고리 이름'} spellCheck={false} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
             <button type="button" onClick={add} disabled={!draft.trim() || draft.trim() in obj}>
               추가
             </button>
@@ -249,6 +265,55 @@ function BulkModel({ obj, path, ctx, listId }: { obj: Record<string, unknown>; p
         {hit.length ? `${hit.length}개 행 바꾸기` : '바꾸기'}
       </button>
       {hit.length ? <span className="muted bulk-hit">{hit.join(', ')}</span> : null}
+    </div>
+  );
+}
+
+/** fallback_models as one model per line (order = the order tried). Object-shaped entries keep the JSON editor. */
+function FallbackEditor({ value, listId, known, readonly, onChange }: { value: unknown; listId: string; known?: string[]; readonly: boolean; onChange: (v: string[] | undefined) => void }) {
+  const items = fallbackList(value) ?? [];
+  const [draft, setDraft] = useState('');
+  const addId = useId();
+  const add = () => {
+    const t = draft.trim();
+    if (!t) return;
+    onChange(fallbackValue([...items, t]));
+    setDraft('');
+  };
+  const move = (i: number, d: number) => {
+    const next = [...items];
+    [next[i], next[i + d]] = [next[i + d], next[i]];
+    onChange(fallbackValue(next));
+  };
+  return (
+    <div className="fallback-editor">
+      <label htmlFor={addId}>
+        <strong>fallback_models</strong> <span className="muted">대체 모델 — 위에서부터 차례로 시도합니다</span>
+      </label>
+      {items.map((m, i) => {
+        const check = known ? modelCheck(m, known.filter((k) => k !== m)) : null;
+        return (
+          <div className="row" key={i}>
+            <span className="muted">{i + 1}.</span>
+            <span className="code">{m}</span>
+            {check ? <span className="warn-text">⚠ {check.label}</span> : null}
+            {!readonly ? (
+              <span className="row push">
+                <button type="button" className="link" disabled={i === 0} aria-label={`${m} 위로`} onClick={() => move(i, -1)}>↑</button>
+                <button type="button" className="link" disabled={i === items.length - 1} aria-label={`${m} 아래로`} onClick={() => move(i, 1)}>↓</button>
+                <button type="button" className="link danger" aria-label={`${m} 삭제`} onClick={() => onChange(fallbackValue(items.filter((_, j) => j !== i)))}>삭제</button>
+              </span>
+            ) : null}
+          </div>
+        );
+      })}
+      {!items.length ? <div className="muted">설정 안 함</div> : null}
+      {!readonly ? (
+        <div className="row">
+          <input id={addId} className="input code" list={listId} placeholder="provider/model 추가" value={draft} spellCheck={false} autoComplete="off" onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+          <button type="button" onClick={add} disabled={!draft.trim()}>추가</button>
+        </div>
+      ) : null}
     </div>
   );
 }

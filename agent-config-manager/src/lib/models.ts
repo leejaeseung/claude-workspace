@@ -56,3 +56,23 @@ export function rowsWithModel(entries: Record<string, unknown>, from: string): s
     return !!e && typeof e === 'object' && (e as Record<string, unknown>).model === from;
   });
 }
+
+/** fallback_models as a plain list of model ids; null when it holds objects or other shapes (keep the JSON editor). */
+export function fallbackList(value: unknown): string[] | null {
+  if (value === undefined) return [];
+  if (typeof value === 'string') return [value];
+  if (Array.isArray(value) && value.every((x) => typeof x === 'string')) return value as string[];
+  return null;
+}
+
+/** Number of fallback entries (any supported shape) for the table badge. */
+export function fallbackCount(value: unknown): number {
+  if (typeof value === 'string') return 1;
+  return Array.isArray(value) ? value.length : 0;
+}
+
+/** Value to store after editing the list: empty strings are dropped and an empty list removes the key. */
+export function fallbackValue(items: readonly string[]): string[] | undefined {
+  const out = items.map((s) => s.trim()).filter(Boolean);
+  return out.length ? out : undefined;
+}

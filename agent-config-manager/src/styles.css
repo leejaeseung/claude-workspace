@@ -889,3 +889,6 @@ button.primary:focus-visible {
 .bulk-model { gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0 8px; font-size: 12px; }
 .bulk-model select, .bulk-model input { width: auto; min-width: 180px; max-width: 280px; }
 .bulk-hit { font-size: 12px; }
+
+.fallback-badge { font-size: 12px; margin-top: 2px; }
+.fallback-editor { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 10px; }
