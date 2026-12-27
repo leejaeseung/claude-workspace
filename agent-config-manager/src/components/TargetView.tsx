@@ -9,6 +9,7 @@ import { getAt, isSecretKey, lineDiff, parseLoose, renameKey, setAt, type Path }
 import { resolve, schemaAt, widgetFor, type Schema } from '../lib/schema';
 import { loadSchema } from '../lib/schemas';
 import { AddSettingDialog } from './AddSettingDialog';
+import { SCOPE_SCHEMAS, scopeFile, scopeName, type ScopeFile } from '../lib/scopes';
 import { Field, initialFor, type FieldCtx } from './Field';
 import { MigrateDialog } from './MigrateDialog';
 import { backupLabel } from '../lib/backups';
@@ -189,9 +190,27 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
   );
 
   const models = useMemo(() => modelsIn(parsed.value), [parsed.value]);
+
+  // Other-scope files of the same schema, read once (read-only) for the "also set in" chips.
+  // Keyed by id list so a save (which hands us a new `targets` array) does not blank and re-read them.
+  const [others, setOthers] = useState<ScopeFile[]>([]);
+  const siblings = SCOPE_SCHEMAS.includes(target.schema ?? '') ? targets.filter((t) => t.schema === target.schema && t.id !== target.id && t.exists) : [];
+  const siblingKey = siblings.map((t) => t.id).join('|');
+  useEffect(() => {
+    let cancelled = false;
+    const sib = siblings;
+    Promise.all(sib.map((t) => api.read(t.id).then((r) => scopeFile(t.id, scopeName(t), r.text), () => null))).then((r) => {
+      if (!cancelled) setOthers(r.filter((x): x is ScopeFile => !!x));
+    });
+    return () => {
+      cancelled = true;
+      setOthers([]);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target.id, siblingKey]);
   const ctx: FieldCtx | null = useMemo(
-    () => (schema ? { root: schema, schemaId: target.schema ?? '', readonly: target.readonly, onSet, onBatch, onRename, focus, models, data: parsed.value } : null),
-    [schema, target.schema, target.readonly, onSet, onBatch, onRename, focus, models, parsed.value],
+    () => (schema ? { root: schema, schemaId: target.schema ?? '', readonly: target.readonly, onSet, onBatch, onRename, focus, models, data: parsed.value, others } : null),
+    [schema, target.schema, target.readonly, onSet, onBatch, onRename, focus, models, parsed.value, others],
   );
 
   // oh-my-opencode file → its omo.jsonc; omo.jsonc → the oh-my-opencode file it can import from.

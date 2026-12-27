@@ -15,9 +15,9 @@
 - [low·S] 팔레트 검색: 현재 값·에이전트 이름 검색, 라벨 없는 항목 행 높이 혼재, 점이 들어간 키 라벨 매칭 — 검증자 A·B·product, 2026-12-26
 - [low·S] reviewText 스냅샷 컴포넌트 테스트 없음 — 검증자 B, 2026-12-22
 - [low·S] 백업 비교 대화상자: 닫을 때 포커스 복귀, 안내문 aria-describedby, 비활성 되돌리기 버튼 title, "⋯"에 생략 줄 수 — 검증자 A·B, 2026-12-23
-- [high·S] 4.x→5.x 옮기기 시 disabled_agents·agents 이름 변환(metis→plan-consultant 등) 업스트림 확인 후 반영, 옮긴 키 5.x 스키마 검증 — product·omoc-power·safety, 2026-12-23
+- [high·S] 4.x→5.x 옮기기 시 disabled_agents·agents 이름 변환(metis→plan-consultant 등) 업스트림 확인 후 반영, 옮긴 키 5.x 스키마 검증. 2026-12-28에 "이름은 그대로 복사" 경고 문구만 추가했고 변환은 아직 — product·omoc-power·safety, 2026-12-23, 2026-12-28
 - [low·S] 사용 토글 aria-pressed·설명 텍스트, 상세 카드 고정 필드와 전체 설정 중복 제거, 미설정 행 고정 필드 초기화 시 빈 {} 정리 — 검증자 A·B, 2026-12-23
-- [med·S] 관리형 설정 경로가 macOS 고정(registry.ts MANAGED_DIR), Linux·Windows 경로는 업스트림 확인 후 분기(평가자 경로는 기억 기반이라 미반영) — safety·visual-design·omoc-power·newcomer, 2026-12-22, 2026-12-25
+- [med·S] 관리형 설정 경로가 macOS 고정(registry.ts MANAGED_DIR; 2026-12-28 safety high·omoc med 재지적, 값싼 안: 비 macOS에서 "이 OS의 관리형 경로는 확인하지 못했습니다" 표시), Linux·Windows 경로는 업스트림 확인 후 분기(평가자 경로는 기억 기반이라 미반영) — safety·visual-design·omoc-power·newcomer, 2026-12-22, 2026-12-25
 - [med·S] Claude Code 안내 문구(bypassPermissions·우선순위 등) 업스트림 문서와 대조·완화 — safety, 2026-12-22
 - [med·S] 이번 변경 전에 쌓인 프로젝트 범위 백업(`backups/<tool>/<id>/`)이 새 폴더 규칙 때문에 목록에 안 보임. 구 위치 폴백 또는 이전 필요. 프로젝트 폴더를 옮기면 같은 현상 — 검증자 B, 2026-12-20
 - [low·S] Cmd+R 새로고침 메뉴는 제거했지만 렌더러 비정상 종료·개발자 도구 새로고침은 미보호. main의 상태 머신(forceClose·quitting)은 테스트 없음 — 검증자 B, 2026-12-20 22:25
@@ -51,6 +51,8 @@
 - [med·S] 옮기기 대화상자 "더 보기" 안에 4.x 복귀 주의가 있어 놓치기 쉬움, "옮기기"가 실제로는 복사라는 용어 정리(여러 곳), "주석 보존" 문구를 폼 편집 한정으로 좁히기, 저장·복원 알림 문구(백업 보관 한도·복원 직전 백업) — safety, 2026-12-24
 - [med·M] 헤더 세로 공간 축소: 2026-12-27에 패딩 축소·저장 알림에 "백업 보기" 링크까지만 함(약 10px). 남음: 경로·설명 한 줄(설명이 길어 줄바꿈됨), 5.x 배너를 탭 줄 옆 버튼으로, 저장 알림+백업 요약 한 줄 합치기, 백업 패널 기본 접기(비밀 값 경고는 유지) — 5명 전원·검증자 A, 2026-12-20, 2026-12-24, 2026-12-27
 - [med·S] 에이전트 상세 카드 중복 필드(표·고정 필드·전체 설정) 정리, 저장 확인창(diff)에 모델 오타 경고 반영 (`#fff`는 .nav.on/primary 위 포커스 링 전용이라 의도된 것으로 확인) — omoc-power·newcomer, 2026-12-24
+- [low·S] 다른 범위 칩: 칩 때문에 "기본값으로"가 둘째·셋째 줄로 밀림(09·10·15), 상세는 title·aria-label뿐, TargetView 효과·Field 칩 조건 테스트 없음, `scopeName`이 id에 local이 들어 있는지로 판정, 정규식에 안 걸리는 키 이름의 짧은 비밀 문자열은 그대로 보임 — 검증자 A·B, 2026-12-28
+- [low·S] 프로젝트 점검 줄을 칩(`.claude ✓ .pi ✓ .opencode ✗`)으로, 경로 줄 안내문과 범위 배지("공유·git 커밋"/"개인") 분리, 사이드바 도구 그룹 접기 — visual-design·omoc-power·newcomer, 2026-12-28
 - [low·S] 사이드바 잘린 파일 이름 두 줄 구조(라벨+작은 파일명)·"없음"/"읽기 전용" 배지 의미 구분·pi 그룹이 첫 화면 밖 — visual-design·safety, 2026-12-27
 - [med·S] 끄기 영역 3중 표시(표 토글·체크박스·취소선), "끔/목록 꺼짐" 상태 문구를 "꺼짐 (disabled_agents)"+"켜기"로. 취소선은 safety는 흐림으로, visual-design은 유지를 주장해 충돌 — omoc·safety·visual-design, 2026-12-27
 - [low·S] 03 화면 하위 키 라벨 불일치, 저장 확인창의 모델 오타 경고 한 줄, 팔레트 항목 높이 혼재 — newcomer·visual-design, 2026-12-27
@@ -66,12 +68,24 @@ product 평가자 등이 제안한 새 기능입니다. 테마 1(새 기능) 실
 - [med·M] 설정 진단: 스키마에 없는 키, 잘못된 값, 4.x 파일 안의 5.x 전용 키를 목록으로 보여 주고 바로 고치기 — 2026-12-20
 - [med·S] 백업 비교에 "전체 보기" 토글(생략 줄 수 표시), 복원 후 포커스 복귀 — visual-design·검증자 A, 2026-12-23
 - [med·S] 에이전트 모델 일괄 교체(표 위 한 줄, 영향 행 미리보기, 한 번의 편집) — product, 2026-12-23
-- [high·M] Claude Code 유효값(병합) 읽기 전용 보기: managed/local/project/user 출처 칩. 최소 단위는 프로젝트 화면 행에 "다른 범위에도 설정됨(값)" 칩(읽기 전용, 이미 읽은 파일끼리 비교). 어느 쪽이 이기는지는 업스트림 문서 확인 전에는 단정하지 않기 — product·omoc-power·newcomer·visual-design, 2026-12-22, 2026-12-25 재확인
+- [high·M] Claude Code 유효값(병합) 읽기 전용 보기(2026-12-28에 최소 단위인 "다른 범위에도 설정됨" 칩은 완료, 남음: 우선순위를 반영한 병합 유효값·출처 이동 링크. 우선순위는 업스트림 확인 후): managed/local/project/user 출처 칩. 최소 단위는 프로젝트 화면 행에 "다른 범위에도 설정됨(값)" 칩(읽기 전용, 이미 읽은 파일끼리 비교). 어느 쪽이 이기는지는 업스트림 문서 확인 전에는 단정하지 않기 — product·omoc-power·newcomer·visual-design, 2026-12-22, 2026-12-25 재확인
 - [med·M] 새 편집 대상 파일: `.claude/agents|commands|skills/*.md`(프런트매터 폼, 처음엔 읽기·본문 편집), `~/.claude/keybindings.json`, pi SYSTEM.md·keybindings.json·프로젝트 `.pi/models.json`, opencode.json(plugin·model·small_model; provider는 키 이름만 추출해 모델 후보로, 비밀 값 가림) — product·omoc-power·newcomer·visual-design·safety, 2026-12-22, 2026-12-25 재확인
 - [med·M] Claude 설정 주요 항목에 훅(hooks) 그룹(이벤트별 matcher·command 목록) — omoc-power, 2026-12-25
 - [med·L] 프로필(프리셋) 저장·전환: 에이전트 모델 조합을 이름 붙여 저장 — 2026-12-20
 
 ## 실행 기록
+
+### 2026-12-28 02:39 KST (자동)
+
+- 테마: 5 범위 확장. 평가 5명 평균 ≈3.8 (가독 4.0, 찾기 3.0, 편집 4.0, 안전 ≈3.9, omoc ≈3.8). 평가자는 스크린샷 0~6장만 열었고 safety는 코드만 읽음. 검증 A(시각) 4/4/4/5/4, 검증 B(코드) 정확성 4·안전 4·회귀 4·접근성 2·테스트 3. 둘 다 "나아짐", high 회귀 없음. 검증 후 평균 ≈4.0.
+- 고른 문제 합표(요약): 다른 범위 값 칩 — product·newcomer·omoc-power high, visual-design med(관련 항목 high) / 4.x→5.x 이름 변환 — omoc-power·safety high / 관리형 경로 macOS 고정 — safety high, omoc med.
+- 고친 것:
+  1. Claude Code·pi 설정 화면 최상위 항목 옆에 "사용자: opus" 같은 읽기 전용 칩(같은 스키마의 다른 범위 파일에 같은 키가 있을 때). 우선순위 단정 없음, 비밀 키·객체·목록은 요약만, 쓰기 경로 무변경. `lib/scopes.ts`+테스트, README·SPEC F18 — 해결 (product·newcomer·omoc-power·visual-design). 검증 B 지적(저장마다 칩 깜빡임·재읽기, 접근성)은 효과 의존성을 id 목록으로 좁히고 aria-label을 추가해 수정
+  2. 4.x→5.x 옮기기 대화상자에 "에이전트 이름은 그대로 복사, 5.x에서 바뀐 이름은 적용 안 될 수 있음" 안내 — 일부 해결(변환 자체는 업스트림 확인 필요) (omoc-power·safety)
+- 고르지 않음: 관리형 경로 플랫폼 분기(Linux·Windows 경로를 업스트림으로 확인하지 못함), 새 지원 파일(agents·commands·opencode.json, M, 비밀 가림·다중 파일 id 설계가 선결), 읽기 전용 실제 권한 확인, 프로젝트 점검 칩, 사이드바 접기.
+- 절차 메모: safety 보고를 받기 전에 구현을 시작했고, 어드바이저는 고르기 전이 아니라 커밋 직전에만 자문함.
+- 테스트 62개, 타입 검사, 빌드 통과, 화면 29장 오류 없음.
+- 남은 과제 변화: 신규 low 2건, 이름 변환·관리형 경로·유효값 항목 갱신.
 
 ### 2026-12-27 18:40 KST (자동)
 

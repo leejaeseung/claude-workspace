@@ -327,6 +327,16 @@ details.field.is-set:not(.depth-1):not(.depth-2):not(.depth-3) {
   background: none;
   font-weight: 500;
 }
+.badge.scope {
+  color: var(--muted);
+  border-color: var(--border);
+  background: none;
+  font-weight: 400;
+  max-width: 22rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 button.info {
   width: 18px;
   height: 18px;

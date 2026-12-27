@@ -84,3 +84,30 @@ test('searchSettings finds a key by its Korean label once labels are attached', 
   assert.equal(hit[0].label, '기본 권한 모드');
   assert.equal(searchSettings(flattenSchema(claude), '권한 모드').length, 0);
 });
+
+import { briefValue, otherScopeValues, scopeFile, scopeName } from '../src/lib/scopes.ts';
+import { planFromLegacy as planLegacyForScopes } from '../src/lib/migrate.ts';
+
+test('otherScopeValues shows short values, hides secrets and expands no structures', () => {
+  const user = scopeFile('claude.user.settings', '사용자', '{ // c\n "model": "opus", "env": {"A": "1"}, "apiKeyHelper": "x" }');
+  const local = scopeFile('claude.project.local', '로컬', '{"model": "a-very-long-model-name-that-gets-cut-off"}');
+  const broken = scopeFile('x', '깨짐', '{ "model": ');
+  assert.equal(broken, null);
+  assert.equal(scopeFile('y', '없음', null), null);
+  const others = [user!, local!];
+  const m = otherScopeValues(['model'], others);
+  assert.deepEqual(m.map((x) => x.name), ['사용자', '로컬']);
+  assert.equal(m[0].text, 'opus');
+  assert.ok(m[1].text.endsWith('…') && m[1].text.length <= 24);
+  assert.equal(otherScopeValues(['env'], others)[0].text, '항목 1개');
+  assert.equal(briefValue(['apiKeyHelper'], 'secret-value'), '설정됨');
+  assert.deepEqual(otherScopeValues(['nothing'], others), []);
+  assert.equal(scopeName({ id: 'claude.project.local', scope: 'project' }), '로컬');
+  assert.equal(scopeName({ id: 'claude.managed.settings', scope: 'managed' }), '관리형');
+});
+
+test('planFromLegacy warns that agent names are copied unchanged', () => {
+  const p = planLegacyForScopes({ disabled_agents: ['metis'] }, { includeAgents: false });
+  assert.ok(p.notes.some((n) => n.includes('에이전트 이름')));
+  assert.equal(planLegacyForScopes({ disabled_hooks: ['x'] }, { includeAgents: false }).notes.length, 0);
+});

@@ -103,6 +103,10 @@ export function planFromLegacy(legacy: unknown, opts: { includeAgents: boolean }
     else if ((AGENT_KEYS as readonly string[]).includes(key) && opts.includeAgents) block[key] = value;
     else notImported.push(key);
   }
+  if ('disabled_agents' in block || 'agents' in block) {
+    // Upstream may have renamed some built-in agents in 5.x; names are copied as written, never converted here.
+    notes.push('에이전트 이름은 그대로 복사합니다. 5.x에서 이름이 바뀐 에이전트는 끄기·모델 설정이 적용되지 않을 수 있으니 옮긴 뒤 이름을 확인하세요.');
+  }
   return { block, notImported: notImported.sort(), notes };
 }
 

@@ -7,6 +7,7 @@ import { copyName, isSecretKey, type Path } from '../lib/jsonc';
 import { labelFor, offListFor, tableKind } from '../lib/omoc';
 import { buildRule, isPermissionList, MAP_PRESETS, RULE_TOOLS } from '../lib/presets';
 import { defaultOf, describe, mismatch, resolve, widgetFor, type Schema, type Widget } from '../lib/schema';
+import { otherScopeValues, type ScopeFile } from '../lib/scopes';
 import { AgentTable } from './AgentTable';
 
 export interface FieldCtx {
@@ -24,6 +25,8 @@ export interface FieldCtx {
   models?: string[];
   /** Parsed file content, for settings that depend on a sibling (agent off switches). */
   data?: unknown;
+  /** Same-schema files in other scopes (read-only), for the "also set in" chips. */
+  others?: ScopeFile[];
 }
 
 interface Props {
@@ -112,6 +115,13 @@ export function Field({ ctx, schema, path, value, label: givenLabel, hint, depth
         {label && label !== key ? <code className="field-key">{depth === 0 ? path.join('.') : String(key)}</code> : null}
         {deprecated ? <span className="badge warn">사용 중단</span> : null}
         {isSet ? <span className="badge set" title="파일에 값이 있습니다">설정됨</span> : null}
+        {depth === 0 && path.length === 1 && ctx.others?.length
+          ? otherScopeValues(path, ctx.others).map((o) => (
+              <span key={o.id} className="badge scope" aria-label={`${o.name} 설정 파일의 같은 키 값: ${o.text}`} title={`${o.name} 설정 파일에도 이 키가 있습니다(읽기 전용 표시). 어느 쪽이 적용되는지는 도구의 우선순위 규칙을 확인하세요.`}>
+                {o.name}: {o.text}
+              </span>
+            ))
+          : null}
         {text && quietDesc ? (
           <button type="button" className={`info ${descOpen ? 'on' : ''}`} title="스키마 설명 보기" onClick={(e) => (e.preventDefault(), setDescOpen(!descOpen))}>
             ?

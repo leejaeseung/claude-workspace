@@ -41,6 +41,7 @@ AI 코딩 에이전트(oh-my-opencode, oh-my-openagent, Claude Code, pi)의 설�
 | F15 | 끄기 목록 | disabled_hooks·disabled_mcps·disabled_agents·disabled_skills를 업스트림 이름 목록의 체크박스로 보여 줍니다. 긴 목록은 꺼진 항목만 보이고 필요할 때 펼쳐 검색합니다. omo.jsonc 공통·[native]의 disabled_agents는 5.x 에이전트 이름을 보여 주고, 에이전트 표는 disabled_agents에 든 행에 "목록 꺼짐"을 표시합니다 |
 | F16 | 5.x로 옮기기 | oh-my-opencode 설정을 omo.jsonc의 `[opencode]`로 옮깁니다. 아래 4.1절 |
 | F17 | 읽기 쉬운 화면 | 이름·설명은 왼쪽, 입력은 오른쪽 두 칸 배치. 값이 있는 설정은 파란 줄과 "설정됨" 표시. 영어 스키마 설명은 한 줄로 줄이거나 ? 버튼 뒤로 숨깁니다. 마지막으로 연 파일을 기억합니다 |
+| F18 | 다른 범위 값 칩 | Claude Code·pi 설정의 최상위 항목 옆에 같은 키가 다른 범위 파일에도 있으면 "사용자: opus" 칩을 읽기 전용으로 표시합니다(이미 있는 파일만 읽음, 비밀 값·객체·목록은 요약만, 우선순위 단정 없음) |
 
 ## 4. 지원 파일
 
@@ -63,6 +64,8 @@ AI 코딩 에이전트(oh-my-opencode, oh-my-openagent, Claude Code, pi)의 설�
 | | 구버전 | `~/.omo/config.jsonc` | **읽기 전용 + 안내**: 초기 5.x 파일로, omo.jsonc로 옮겨진 뒤 더 이상 읽히지 않는다고 알립니다 |
 
 ### 4.1 oh-my-opencode → oh-my-openagent 옮기기
+
+(옮기기 규칙은 아래와 같고, `disabled_agents`·`agents`를 옮기면 에이전트 이름은 변환 없이 복사한다는 안내를 대화상자에 보여 줍니다.)
 
 업스트림 마이그레이션(`packages/omo-opencode/src/config-migration/transform-opencode.ts`)과 같은 규칙입니다. 라이선스가 명시되어 있지 않아 코드를 복사하지 않고 규칙만 옮겨 구현했습니다(`src/lib/migrate.ts`).
 
