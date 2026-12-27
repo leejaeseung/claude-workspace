@@ -1,4 +1,5 @@
 // One setting, rendered from its JSON Schema. Objects, maps and object lists recurse.
+import { undoKey } from '../lib/hotkeys';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { MAP_KEY_SUGGESTIONS } from '../lib/curated';
@@ -126,7 +127,7 @@ export function Field({ ctx, schema, path, value, label: givenLabel, hint, depth
         ) : null}
         {actions}
         {isSet && !ctx.readonly ? (
-          <button type="button" className="link danger" onClick={(e) => (e.preventDefault(), set(undefined))} title={nested || table ? '이 그룹 안의 설정 전부를 파일에서 지워 기본값으로 되돌립니다 (⌘Z로 되돌리기)' : '파일에서 이 키를 지워 기본값으로 되돌립니다 (⌘Z로 되돌리기)'}>
+          <button type="button" className="link danger" onClick={(e) => (e.preventDefault(), set(undefined))} title={nested || table ? `이 그룹 안의 설정 전부를 파일에서 지워 기본값으로 되돌립니다 (${undoKey()}로 되돌리기)` : `이 키 하나만 파일에서 지워 기본값으로 되돌립니다 (${undoKey()}로 되돌리기)`}>
             {nested || table ? '그룹 전체 기본값으로' : '기본값으로'}
           </button>
         ) : null}

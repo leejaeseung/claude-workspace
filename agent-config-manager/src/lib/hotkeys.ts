@@ -28,3 +28,8 @@ export function hotkeyAction(s: HotkeyState): HotkeyAction {
   if (k === 'y') return 'redo';
   return 'none';
 }
+
+// Label of the undo shortcut for the current platform (tooltips and dialogs).
+export function undoKey(platform: string = typeof navigator === 'undefined' ? '' : navigator.platform): string {
+  return platform.startsWith('Mac') ? '⌘Z' : 'Ctrl+Z';
+}

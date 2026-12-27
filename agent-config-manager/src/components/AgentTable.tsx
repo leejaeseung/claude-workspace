@@ -1,5 +1,6 @@
 // agents / categories of oh-my-opencode and omo.jsonc as one table: a row per agent with the
 // settings people change most (model, reasoning, temperature, on/off). "자세히" opens every field.
+import { undoKey } from '../lib/hotkeys';
 import { fallbackCount, fallbackList, fallbackValue, modelCheck, rowsWithModel } from '../lib/models';
 import { Fragment, useEffect, useId, useMemo, useState } from 'react';
 
@@ -89,7 +90,7 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
           <thead>
             <tr>
               <th>{kind === 'agents' ? '에이전트' : '카테고리'}</th>
-              <th>모델</th>
+              <th className="col-model">모델</th>
               <th>추론</th>
               <th>온도</th>
               <th>사용</th>
@@ -172,9 +173,9 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
                         {open === name ? '닫기' : extra.length ? `자세히 (+${extra.length})` : '자세히'}
                       </button>
                       {isSet && !ro ? (
-                        <button type="button" className="link danger" title={`${name} 항목의 설정 전부를 파일에서 지워 기본값으로 되돌립니다 (⌘Z로 되돌리기)`} onClick={() => {
+                        <button type="button" className="link danger" title={`${name} 한 행의 설정 전부(표에 보이는 키 + 상세 카드의 키)를 파일에서 지워 기본값으로 되돌립니다. 다른 행은 그대로입니다 (${undoKey()}로 되돌리기)`} onClick={() => {
                             // Keys beyond the row's columns (fallback_models, prompt_append, ...) are only visible in the detail card.
-                            if (extra.length && !confirm(`${name}의 설정 전부를 지웁니다. 표에 보이지 않는 키 ${extra.length}개도 함께 지워집니다: ${extra.join(', ')}\n계속할까요? (⌘Z로 되돌릴 수 있습니다)`)) return;
+                            if (extra.length && !confirm(`${name}의 설정 전부를 지웁니다. 표에 보이지 않는 키 ${extra.length}개도 함께 지워집니다: ${extra.join(', ')}\n계속할까요? (${undoKey()}로 되돌릴 수 있습니다)`)) return;
                             ctx.onSet([...path, name], undefined);
                             setOpen(null);
                           }}>
@@ -255,7 +256,7 @@ function BulkModel({ obj, path, ctx, listId }: { obj: Record<string, unknown>; p
       <button
         type="button"
         disabled={!ok}
-        title={hit.length ? `바뀌는 행: ${hit.join(', ')} (⌘Z 한 번으로 되돌립니다)` : '바꿀 모델을 먼저 고르세요'}
+        title={hit.length ? `바뀌는 행: ${hit.join(', ')} (${undoKey()} 한 번으로 되돌립니다)` : '바꿀 모델을 먼저 고르세요'}
         onClick={() => {
           ctx.onBatch(hit.map((n) => [[...path, n, 'model'], target] as [Path, unknown]));
           setFrom('');

@@ -717,6 +717,10 @@ details.field.focused > summary {
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
+.agent-table th.col-model {
+  /* Keep model IDs readable whatever the other columns (e.g. "자세히 (+1)") need. */
+  min-width: 15.5rem;
+}
 .agent-table td.name {
   width: 30%;
 }
@@ -892,3 +896,10 @@ button.primary:focus-visible {
 
 .fallback-badge { font-size: 12px; margin-top: 2px; }
 .fallback-editor { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 10px; }
+
+/* Compact header: description sits on the path line; banners and backup panel are slimmer. */
+.path { flex-wrap: wrap; }
+.path .inline-note { margin: 0; padding: 0; }
+.banner { padding: 5px 12px; }
+.backups { padding: 6px 12px; max-height: 170px; }
+.migrate-banner { padding-top: 6px; padding-bottom: 6px; }

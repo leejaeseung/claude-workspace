@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api, BridgeError, type Target, type ToolId } from '../lib/api';
 import { CURATED } from '../lib/curated';
-import { hotkeyAction } from '../lib/hotkeys';
+import { hotkeyAction, undoKey } from '../lib/hotkeys';
 import { useModal } from '../lib/useModal';
 import { getAt, isSecretKey, lineDiff, parseLoose, renameKey, setAt, type Path } from '../lib/jsonc';
 import { resolve, schemaAt, widgetFor, type Schema } from '../lib/schema';
@@ -348,6 +348,7 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
             <code>{shortPath}</code>
             {!target.exists && !loaded?.exists ? <span className="badge">아직 없음 · 저장하면 만들어집니다</span> : null}
             {target.readonly ? <span className="badge warn">읽기 전용</span> : null}
+            {target.note && !(target.scope === 'legacy' || target.readonly) ? <span className="note inline-note">{target.note}</span> : null}
           </div>
         </div>
         <div className="head-actions">
@@ -363,7 +364,7 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
       </header>
 
       {target.note ? (
-        target.scope === 'legacy' || target.readonly ? <div className="banner warn">{target.note}</div> : <div className="note">{target.note}</div>
+        target.scope === 'legacy' || target.readonly ? <div className="banner warn">{target.note}</div> : null
       ) : null}
       {canMigrate ? (
         <div className="migrate-banner">
@@ -418,7 +419,19 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
           </button>
         </div>
       ) : null}
-      {notice ? <div className="banner ok">{notice}</div> : null}
+      {notice ? (
+        <div className="banner ok">
+          {notice}
+          {!target.readonly && !backups && notice.includes('백업') ? (
+            <>
+              {' '}
+              <button type="button" className="link" onClick={showBackups}>
+                백업 보기
+              </button>
+            </>
+          ) : null}
+        </div>
+      ) : null}
 
       {backups ? (
         <div className="backups">
@@ -501,10 +514,10 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
       {!target.readonly ? (
         <footer className="savebar">
           <span className="muted">{dirty ? '저장하지 않은 변경이 있습니다' : '변경 없음'}</span>
-          <button type="button" disabled={!past.length} onClick={undo} title="⌘Z">
+          <button type="button" disabled={!past.length} onClick={undo} title={undoKey()}>
             실행 취소
           </button>
-          <button type="button" disabled={!future.length} onClick={redo} title="⇧⌘Z">
+          <button type="button" disabled={!future.length} onClick={redo} title={`Shift+${undoKey()}`}>
             다시 실행
           </button>
           <button type="button" disabled={!dirty} onClick={() => loaded && commit(loaded.base)} title="불러온 상태로 되돌립니다 (실행 취소 가능)">

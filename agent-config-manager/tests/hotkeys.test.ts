@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { hotkeyAction, type HotkeyState } from '../src/lib/hotkeys.ts';
+import { hotkeyAction, undoKey, type HotkeyState } from '../src/lib/hotkeys.ts';
 
 const base: HotkeyState = { key: 's', shift: false, mod: true, repeat: false, inTextField: false, modalOpen: false, canAdd: true, dirty: true, readonly: false, saving: false };
 const act = (o: Partial<HotkeyState>) => hotkeyAction({ ...base, ...o });
@@ -35,4 +35,10 @@ test('hotkeyAction: mod+1/2/3 switch tabs only when a tab bar exists and no dial
   assert.equal(act({ key: '3' }), 'none');
   assert.equal(act({ key: '3', canTabs: true, modalOpen: true }), 'none');
   assert.equal(act({ key: '1', canTabs: true, mod: false }), 'none');
+});
+
+test('undoKey: platform-specific label', () => {
+  assert.equal(undoKey('MacIntel'), '⌘Z');
+  assert.equal(undoKey('Linux x86_64'), 'Ctrl+Z');
+  assert.equal(undoKey('Win32'), 'Ctrl+Z');
 });
