@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { flattenSchema, isInternalKey, searchSettings, withLabels } from '../src/lib/flatten.ts';
+import { flattenSchema, isInternalKey, searchSettings, searchValues, withLabels } from '../src/lib/flatten.ts';
 import { copyName, getAt, parseLoose, renameKey, setAt } from '../src/lib/jsonc.ts';
 import { buildRule, MAP_PRESETS } from '../src/lib/presets.ts';
 import { mismatch, schemaAt, widgetFor, type Schema } from '../src/lib/schema.ts';
@@ -111,3 +111,25 @@ test('planFromLegacy warns that agent names are copied unchanged', () => {
   assert.ok(p.notes.some((n) => n.includes('에이전트 이름')));
   assert.equal(planLegacyForScopes({ disabled_hooks: ['x'] }, { includeAgents: false }).notes.length, 0);
 });
+
+test('searchValues finds map entries and current values, and never leaks secrets', () => {
+  const v = { agents: { oracle: { model: 'openai/gpt-5.2' } }, env: { API_KEY: 'sk-supersecret' }, apiToken: 'tok-abc123', model: 'opus' };
+  assert.deepEqual(searchValues(v, 'oracle').map((h) => h.key), ['agents.oracle']);
+  assert.equal(searchValues(v, 'gpt-5.2')[0].key, 'agents.oracle.model');
+  assert.equal(searchValues(v, 'gpt-5.2')[0].by, 'value');
+  assert.equal(searchValues(v, 'opus')[0].key, 'model');
+  // secret values are neither matched nor shown
+  assert.deepEqual(searchValues(v, 'supersecret'), []);
+  assert.deepEqual(searchValues(v, 'tok-abc'), []);
+  const byName = searchValues(v, 'apitoken');
+  assert.equal(byName[0].preview, '설정됨');
+  assert.deepEqual(searchValues(v, ''), []);
+  assert.deepEqual(searchValues(null, 'x'), []);
+});
+
+test('searchValues masks values under secret ancestors and env/headers', () => {
+  const v = { secrets: { foo: 'hunter2' }, headers: { 'X-Custom': 'Bearer abc' }, env: { DATABASE_URL: 'postgres://u:pw@h/db' }, mcp: { s: { env: { URL: 'https://x:pw@h' } } } };
+  for (const q of ['hunter2', 'bearer abc', 'postgres', 'pw@h']) assert.deepEqual(searchValues(v, q), [], q);
+  assert.equal(searchValues(v, 'database_url')[0].preview, '설정됨');
+  assert.equal(searchValues(v, 'foo')[0].preview, '설정됨');
+}); 

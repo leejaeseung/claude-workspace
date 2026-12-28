@@ -1,5 +1,6 @@
 // Every setting a schema knows about, as a flat searchable list for the "설정 추가" palette.
-import type { Path } from './jsonc';
+import { isSecretKey, type Path } from './jsonc';
+import { briefValue } from './scopes';
 import { describe, resolve, widgetFor, type Schema, type Widget } from './schema';
 
 export interface SettingEntry {
@@ -90,4 +91,46 @@ export function searchSettings(entries: SettingEntry[], query: string, limit = 6
     .sort((a, b) => b[0] - a[0])
     .slice(0, limit)
     .map(([, e]) => e);
+}
+
+export interface ValueHit {
+  path: Path;
+  key: string;
+  /** Masked, short display text of the current value. */
+  preview: string;
+  /** Why it matched: the name (e.g. agents.oracle) or the current value. */
+  by: 'name' | 'value';
+}
+
+/** True when the value at `path` must not be matched or shown: any ancestor/own key looks like a credential, or it sits in env/headers. */
+export const isMaskedPath = (path: Path): boolean => path.some((seg, i) => seg === 'env' || seg === 'headers' || isSecretKey(seg, path.slice(0, i + 1)));
+
+/** Preview text for the palette: masked paths only say "설정됨". */
+export const previewValue = (path: Path, v: unknown): string => (isMaskedPath(path) ? '설정됨' : briefValue(path, v));
+
+const scalar = (v: unknown) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean';
+
+/**
+ * Finds settings that are already set in the file by their name (including free-form map entries such as
+ * agents.<name>, which the schema list does not expand) or by their current value. Secret values are never
+ * matched or shown: a masked key only matches by name and previews as "설정됨".
+ */
+export function searchValues(value: unknown, query: string, limit = 30, maxDepth = 3): ValueHit[] {
+  const q = query.trim().toLowerCase();
+  if (!q || !value || typeof value !== 'object') return [];
+  const out: ValueHit[] = [];
+  const visit = (node: unknown, path: Path) => {
+    if (out.length >= limit || !node || typeof node !== 'object' || Array.isArray(node)) return;
+    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+      if (out.length >= limit) return;
+      if (k === '$schema') continue;
+      const p = [...path, k];
+      const key = p.join('.');
+      if (k.toLowerCase().includes(q) || (q.includes('.') && key.toLowerCase().includes(q))) out.push({ path: p, key, preview: previewValue(p, v), by: 'name' });
+      else if (scalar(v) && !isMaskedPath(p) && String(v).toLowerCase().includes(q)) out.push({ path: p, key, preview: previewValue(p, v), by: 'value' });
+      if (p.length < maxDepth) visit(v, p);
+    }
+  };
+  visit(value, []);
+  return out;
 }

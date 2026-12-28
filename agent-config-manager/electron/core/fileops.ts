@@ -103,6 +103,13 @@ export async function writeTarget(t: Target, text: string, expectedHash: string,
   // Write through symlinks (dotfiles managers): replace the real file, keep the link.
   const real = await realpath(t.path).catch(() => t.path);
 
+  // rename() would silently replace a 0444 file; treat "no write bit" as read-only like the user would.
+  if (current.text !== null) {
+    const st = await stat(real).catch(() => null);
+    const denied = st ? (st.mode & 0o222) === 0 || (await access(real, constants.W_OK).then(() => false, () => true)) : false;
+    if (denied) throw new WriteError('이 파일에 쓰기 권한이 없어 저장하지 않았습니다(읽기 전용 권한). 아무것도 바뀌지 않았습니다.', 'readonly');
+  }
+
   let backupPath: string | null = null;
   if (current.text !== null) {
     const dir = backupDir(t, backupRoot);

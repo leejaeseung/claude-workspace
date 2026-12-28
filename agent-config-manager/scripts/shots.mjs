@@ -68,6 +68,13 @@ const TOUR = [
   ['fill', "tr:has-text('explore') input.cell", 'google/gemini-3-prp'],
   ['eval', `document.querySelector("tr:has(strong) input.cell.warn")?.title ?? 'NO WARNING'`],
   ['shot', '12-model-hint'],
+  // Palette also finds already-set items by name or current value (agents.<name>, "opus").
+  ['click', 'button.primary.add-btn'],
+  // ("fill" would press Enter and pick the first hit, so set the value like typing does.)
+  ['eval', `(() => { const i = document.querySelector('.palette input.search-big'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'oracle'); i.dispatchEvent(new Event('input', { bubbles: true })); return 'typed'; })()`],
+  ['wait', 200],
+  ['shot', '29-palette-value-search'],
+  ['key', 'Escape'],
   // Bulk model replace: pick a model, type the new one, preview, apply as one edit.
   ['select', '.bulk-model select', 'openai/gpt-5.2'],
   ['fill', '.bulk-model input', 'openai/gpt-5.3'],

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -329,5 +329,17 @@ test('write: a failed write leaves no new backup and does not rotate old ones ou
     await assert.rejects(writeTarget(t, '{"a":2}', hashOf('{"a":1}'), backups));
     assert.equal(await readFile(path, 'utf8'), '{"a":1}');
     assert.deepEqual(await listBackups(t, backups), before);
+  });
+});
+
+test('write: a file without write permission (0444) is refused, content and backups untouched', async () => {
+  await sandbox(async (home, backups) => {
+    const t = findTarget({ home, project: null }, 'claude.user.settings')!;
+    const w = await writeTarget(t, '{"model": "opus"}\n', hashOf(null), backups);
+    await chmod(t.path, 0o444);
+    await assert.rejects(writeTarget({ ...t, exists: true }, '{"model": "x"}\n', w.hash, backups), (e: WriteError) => e.code === 'readonly');
+    assert.equal(await readFile(t.path, 'utf8'), '{"model": "opus"}\n');
+    assert.equal((await listBackups(t, backups)).length, 0);
+    await chmod(t.path, 0o644);
   });
 });

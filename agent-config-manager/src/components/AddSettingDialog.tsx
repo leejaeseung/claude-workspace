@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { moveActive } from '../lib/focus';
 import { useModal } from '../lib/useModal';
-import { flattenSchema, isInternalKey, searchSettings, withLabels, type SettingEntry } from '../lib/flatten';
+import { flattenSchema, isInternalKey, searchSettings, previewValue, searchValues, withLabels, type SettingEntry, type ValueHit } from '../lib/flatten';
 import { getAt, type Path } from '../lib/jsonc';
 import type { Schema } from '../lib/schema';
 import type { CuratedGroup } from '../lib/curated';
@@ -21,11 +21,24 @@ const KIND_LABEL: Record<SettingEntry['widget'], string> = {
   json: 'JSON',
 };
 
-export function AddSettingDialog({ root, value, labels, onPick, onClose }: { root: Schema; labels?: CuratedGroup[]; value: unknown; onPick: (e: SettingEntry, exists: boolean) => void; onClose: () => void }) {
+interface ResultRow {
+  entry?: SettingEntry;
+  hit?: ValueHit;
+  key: string;
+  path: Path;
+}
+
+export function AddSettingDialog({ root, value, labels, onPick, onClose }: { root: Schema; labels?: CuratedGroup[]; value: unknown; onPick: (e: { path: Path; schema?: Schema }, exists: boolean) => void; onClose: () => void }) {
   const entries = useMemo(() => withLabels(flattenSchema(root), labels), [root, labels]);
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
-  const results = useMemo(() => searchSettings(entries, query), [entries, query]);
+  const schemaResults = useMemo(() => searchSettings(entries, query), [entries, query]);
+  // Already-set items found by name or current value (e.g. agents.oracle, "opus"); schema rows win on duplicates.
+  const valueHits = useMemo(() => {
+    const seen = new Set(schemaResults.map((e) => e.key));
+    return searchValues(value, query).filter((h) => !seen.has(h.key));
+  }, [value, query, schemaResults]);
+  const results: ResultRow[] = useMemo(() => [...schemaResults.map((entry) => ({ entry, key: entry.key, path: entry.path })), ...valueHits.map((hit) => ({ hit, key: hit.key, path: hit.path }))], [schemaResults, valueHits]);
   const listRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   useModal(dialogRef);
@@ -36,7 +49,7 @@ export function AddSettingDialog({ root, value, labels, onPick, onClose }: { roo
     listRef.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
   }, [index]);
 
-  const pick = (e: SettingEntry | undefined) => e && onPick(e, isSet(e.path));
+  const pick = (r: ResultRow | undefined) => r && onPick({ path: r.path, schema: r.entry?.schema }, isSet(r.path));
 
   return (
     <div className="modal-back" onClick={onClose}>
@@ -49,32 +62,35 @@ export function AddSettingDialog({ root, value, labels, onPick, onClose }: { roo
           aria-controls="palette-listbox"
           aria-activedescendant={results[index] ? `palette-opt-${index}` : undefined}
           aria-label="설정 검색"
-          placeholder="추가하거나 찾을 설정 검색 (예: model, 권한, 테마, env)"
+          placeholder="설정 찾기·추가 — 이름·한글 라벨·현재 값 (예: model, 권한, oracle, opus)"
           value={query}
           spellCheck={false}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') (e.preventDefault(), setIndex((i) => moveActive(i, results.length, 1)));
             if (e.key === 'ArrowUp') (e.preventDefault(), setIndex((i) => moveActive(i, results.length, -1)));
-            if (e.key === 'Enter') pick(results[index]);
+            if (e.key === 'Enter') (e.preventDefault(), pick(results[index]));
             if (e.key === 'Escape') onClose();
           }}
         />
         <div className="palette-list" id="palette-listbox" role="listbox" aria-label="검색 결과" ref={listRef}>
           {results.length === 0 ? <div className="muted pad" role="status">검색 결과가 없습니다. 스키마에 없는 키는 원본 탭에서 추가하세요.</div> : null}
-          {results.map((e, i) => {
-            const set = isSet(e.path);
+          {results.map((r, i) => {
+            const e = r.entry;
+            const set = isSet(r.path);
+            const preview = r.hit ? r.hit.preview : set ? previewValue(r.path, getAt(value, r.path)) : null;
             return (
-              <button key={e.key} id={`palette-opt-${i}`} role="option" aria-selected={i === index} tabIndex={-1} type="button" className={`palette-item ${i === index ? 'on' : ''}`} onMouseEnter={() => setIndex(i)} onClick={() => pick(e)}>
+              <button key={`${i}:${r.key}`} id={`palette-opt-${i}`} role="option" aria-selected={i === index} tabIndex={-1} type="button" className={`palette-item ${i === index ? 'on' : ''}`} onMouseEnter={() => setIndex(i)} onClick={() => pick(r)}>
                 <span className="palette-key">
-                  {e.label ? <strong>{e.label}</strong> : null}
-                  <code>{e.key}</code>
-                  <span className="badge">{KIND_LABEL[e.widget]}</span>
+                  {e?.label ? <strong>{e.label}</strong> : null}
+                  <code>{r.key}</code>
+                  {e ? <span className="badge">{KIND_LABEL[e.widget]}</span> : null}
                   {set ? <span className="badge">설정됨 · 이동</span> : null}
-                  {e.deprecated ? <span className="badge warn">사용 중단</span> : null}
-                  {isInternalKey(e) ? <span className="badge">앱이 자동 기록</span> : null}
+                  {preview ? <span className="muted">= {preview}</span> : null}
+                  {e?.deprecated ? <span className="badge warn">사용 중단</span> : null}
+                  {e && isInternalKey(e) ? <span className="badge">앱이 자동 기록</span> : null}
                 </span>
-                {e.description ? <span className="palette-desc">{e.description.slice(0, 140)}</span> : null}
+                {e?.description ? <span className="palette-desc">{e.description.slice(0, 140)}</span> : null}
               </button>
             );
           })}

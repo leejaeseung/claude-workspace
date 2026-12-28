@@ -261,8 +261,8 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
     return () => clearTimeout(t);
   }, [focus]);
 
-  const pickSetting = (path: Path, exists: boolean, entrySchema: Schema) => {
-    if (!exists && schema) commit((t) => setAt(t, path, initialFor(widgetFor(entrySchema, schema))));
+  const pickSetting = (path: Path, exists: boolean, entrySchema?: Schema) => {
+    if (!exists && schema && entrySchema) commit((t) => setAt(t, path, initialFor(widgetFor(entrySchema, schema))));
     setAdding(false);
     setQuery('');
     setTab('all');
