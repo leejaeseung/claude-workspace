@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { hotkeyAction, undoKey, type HotkeyState } from '../src/lib/hotkeys.ts';
+import { hotkeyAction, modKey, nextTabIndex, shortcutLabel, undoKey, type HotkeyState } from '../src/lib/hotkeys.ts';
 
 const base: HotkeyState = { key: 's', shift: false, mod: true, repeat: false, inTextField: false, modalOpen: false, canAdd: true, dirty: true, readonly: false, saving: false };
 const act = (o: Partial<HotkeyState>) => hotkeyAction({ ...base, ...o });
@@ -41,4 +41,22 @@ test('undoKey: platform-specific label', () => {
   assert.equal(undoKey('MacIntel'), '⌘Z');
   assert.equal(undoKey('Linux x86_64'), 'Ctrl+Z');
   assert.equal(undoKey('Win32'), 'Ctrl+Z');
+});
+
+test('modKey/shortcutLabel: platform-specific labels', () => {
+  assert.equal(modKey('MacIntel'), '⌘');
+  assert.equal(modKey('Linux x86_64'), 'Ctrl+');
+  assert.equal(shortcutLabel('K', 'MacIntel'), '⌘K');
+  assert.equal(shortcutLabel('K', 'Win32'), 'Ctrl+K');
+  assert.equal(undoKey('Win32'), 'Ctrl+Z');
+});
+
+test('nextTabIndex: arrows wrap, Home/End jump, other keys ignored', () => {
+  assert.equal(nextTabIndex('ArrowRight', 0, 3), 1);
+  assert.equal(nextTabIndex('ArrowRight', 2, 3), 0);
+  assert.equal(nextTabIndex('ArrowLeft', 0, 3), 2);
+  assert.equal(nextTabIndex('Home', 2, 3), 0);
+  assert.equal(nextTabIndex('End', 0, 3), 2);
+  assert.equal(nextTabIndex('Tab', 0, 3), null);
+  assert.equal(nextTabIndex('ArrowRight', 0, 0), null);
 });

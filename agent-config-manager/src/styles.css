@@ -526,7 +526,7 @@ textarea.input {
 
 .raw {
   width: 100%;
-  min-height: calc(100vh - 230px);
+  min-height: calc(100vh - 296px);
   font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
   color: var(--text);
   background: var(--input);
@@ -534,6 +534,9 @@ textarea.input {
   border-radius: 8px;
   padding: 12px;
   resize: none;
+}
+.raw-hint {
+  margin: 0 0 6px;
 }
 .raw.markdown {
   font: 14px/1.6 -apple-system, 'Apple SD Gothic Neo', sans-serif;

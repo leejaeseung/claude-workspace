@@ -101,6 +101,17 @@ const TOUR = [
   ['key', 'Control+2'],
   ['eval', `document.querySelector('[role=tab][aria-selected=true]')?.textContent ?? 'NO TAB'`],
   ['shot', '25-tab-shortcut'],
+  // Tab bar arrows (roving tabindex): focus the selected tab, ArrowRight moves selection and focus to the raw tab.
+  ['eval', `document.querySelector('[role=tab][aria-selected=true]').focus()`],
+  ['key', 'ArrowRight'],
+  ['wait', 100],
+  ['eval', `'TAB ' + document.activeElement.textContent + ' tabindex=' + document.activeElement.tabIndex + ' panel=' + (document.querySelector('[role=tabpanel]') ? 'yes' : 'no')`],
+  // Raw editor: Tab inserts spaces; Esc then Tab leaves the editor (no keyboard trap).
+  ['click', 'textarea.raw'],
+  ['key', 'Escape'],
+  ['key', 'Tab'],
+  ['eval', `document.activeElement.tagName === 'TEXTAREA' ? 'TRAPPED' : 'LEFT EDITOR: ' + document.activeElement.tagName`],
+  ['shot', '26-raw-editor-hint'],
   ['key', 'Control+1'],
   // Backups: save once (creates a backup of the existing file), open the panel, then compare.
   ['key', 'Control+s'],

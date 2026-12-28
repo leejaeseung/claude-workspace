@@ -29,7 +29,30 @@ export function hotkeyAction(s: HotkeyState): HotkeyAction {
   return 'none';
 }
 
+type Platform = string;
+const platformName = (): Platform => (typeof navigator === 'undefined' ? '' : navigator.platform);
+
+// Label of the modifier key for the current platform (tooltips and dialogs).
+export function modKey(platform: Platform = platformName()): string {
+  return platform.startsWith('Mac') ? '⌘' : 'Ctrl+';
+}
+
+// Label of a ⌘/Ctrl shortcut, e.g. shortcutLabel('K') → "⌘K" or "Ctrl+K".
+export function shortcutLabel(key: string, platform: Platform = platformName()): string {
+  return `${modKey(platform)}${key}`;
+}
+
 // Label of the undo shortcut for the current platform (tooltips and dialogs).
-export function undoKey(platform: string = typeof navigator === 'undefined' ? '' : navigator.platform): string {
-  return platform.startsWith('Mac') ? '⌘Z' : 'Ctrl+Z';
+export function undoKey(platform: Platform = platformName()): string {
+  return shortcutLabel('Z', platform);
+}
+
+// Next tab index for ←/→/Home/End on a tab bar (wraps around); null when the key is not handled.
+export function nextTabIndex(key: string, current: number, count: number): number | null {
+  if (count <= 0) return null;
+  if (key === 'ArrowRight') return (current + 1) % count;
+  if (key === 'ArrowLeft') return (current - 1 + count) % count;
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  return null;
 }

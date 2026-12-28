@@ -1,9 +1,9 @@
 import { newFileNotice } from '../lib/projectcheck';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { api, BridgeError, type Target, type ToolId } from '../lib/api';
 import { CURATED } from '../lib/curated';
-import { hotkeyAction, undoKey } from '../lib/hotkeys';
+import { hotkeyAction, nextTabIndex, shortcutLabel, undoKey } from '../lib/hotkeys';
 import { useModal } from '../lib/useModal';
 import { getAt, isSecretKey, lineDiff, parseLoose, renameKey, setAt, type Path } from '../lib/jsonc';
 import { resolve, schemaAt, widgetFor, type Schema } from '../lib/schema';
@@ -56,6 +56,7 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
   const [text, setText] = useState('');
   const [schema, setSchema] = useState<Schema | null>(null);
   const [tab, setTab] = useState<Tab>('main');
+  const tabsId = useId();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(initialNotice ?? null);
   const [reviewing, setReviewing] = useState(false);
@@ -481,29 +482,48 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
 
       {!isMarkdown && target.schema ? (
         <nav className="tabs">
-          <div role="tablist" aria-label="보기" style={{ display: 'contents' }}>
-          {curated ? (
-            <button type="button" role="tab" aria-selected={tab === 'main'} className={tab === 'main' ? 'on' : ''} onClick={() => setTab('main')}>
-              주요 설정
-            </button>
-          ) : null}
-          <button type="button" role="tab" aria-selected={tab === 'all'} className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all')}>
-            전체 설정
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'raw'} className={tab === 'raw' ? 'on' : ''} onClick={() => setTab('raw')}>
-            원본
-          </button>
+          <div
+            role="tablist"
+            aria-label="보기"
+            style={{ display: 'contents' }}
+            onKeyDown={(e) => {
+              if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+              const i = nextTabIndex(e.key, tabList.indexOf(tab), tabList.length);
+              if (i === null) return;
+              e.preventDefault();
+              setTab(tabList[i]);
+              // Move focus with the selection (roving tabindex).
+              requestAnimationFrame(() => document.getElementById(`${tabsId}-${tabList[i]}`)?.focus());
+            }}
+          >
+            {tabList.map((t, i) => (
+              <button
+                key={t}
+                id={`${tabsId}-${t}`}
+                type="button"
+                role="tab"
+                aria-selected={tab === t}
+                aria-controls={`${tabsId}-panel`}
+                aria-keyshortcuts={canTabs ? `Control+${i + 1} Meta+${i + 1}` : undefined}
+                tabIndex={tab === t ? 0 : -1}
+                title={canTabs ? shortcutLabel(String(i + 1)) : undefined}
+                className={tab === t ? 'on' : ''}
+                onClick={() => setTab(t)}
+              >
+                {t === 'main' ? '주요 설정' : t === 'all' ? '전체 설정' : '원본'}
+              </button>
+            ))}
           </div>
-          {tab === 'all' ? <input className="input search" placeholder="키 이름·설명 검색" value={query} onChange={(e) => setQuery(e.target.value)} /> : null}
+          {tab === 'all' ? <input className="input search" aria-label="키 이름·설명 검색" placeholder="키 이름·설명 검색" value={query} onChange={(e) => setQuery(e.target.value)} /> : null}
           {canAdd ? (
-            <button type="button" className={`primary add-btn ${tab === 'all' ? '' : 'push'}`} onClick={() => setAdding(true)} title="⌘K">
+            <button type="button" className={`primary add-btn ${tab === 'all' ? '' : 'push'}`} onClick={() => setAdding(true)} title={shortcutLabel('K')} aria-keyshortcuts="Control+K Meta+K">
               + 설정 추가
             </button>
           ) : null}
         </nav>
       ) : null}
 
-      <div className="target-body">
+      <div className="target-body" id={`${tabsId}-panel`} role={!isMarkdown && target.schema ? 'tabpanel' : undefined} aria-labelledby={!isMarkdown && target.schema ? `${tabsId}-${tab}` : undefined}>
         {!loaded ? (
           <div className="muted">불러오는 중…</div>
         ) : target.id === 'claude.user.state' ? (
@@ -542,7 +562,7 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
           <button type="button" disabled={!dirty} onClick={() => loaded && commit(loaded.base)} title="불러온 상태로 되돌립니다 (실행 취소 가능)">
             모두 되돌리기
           </button>
-          <button type="button" className="primary" disabled={!dirty} title="⌘S / Ctrl+S (변경 내용을 먼저 확인합니다)" onClick={() => (setReviewText(text), setReviewing(true))}>
+          <button type="button" className="primary" disabled={!dirty} title={`${shortcutLabel('S')} (변경 내용을 먼저 확인합니다)`} aria-keyshortcuts="Control+S Meta+S" onClick={() => (setReviewText(text), setReviewing(true))}>
             변경 확인 후 저장…
           </button>
         </footer>
@@ -629,24 +649,46 @@ function AllSettings({ ctx, value, query }: { ctx: FieldCtx; value: unknown; que
 }
 
 function RawEditor({ text, setText, readonly, markdown }: { text: string; setText: (t: string) => void; readonly: boolean; markdown: boolean }) {
+  // After Esc, the next Tab moves focus on instead of inserting spaces (no keyboard trap).
+  const escaped = useRef(false);
+  const hintId = useId();
   return (
-    <textarea
-      className={`raw ${markdown ? 'markdown' : 'code'}`}
-      value={text}
-      readOnly={readonly}
-      spellCheck={markdown}
-      placeholder={markdown ? '# 에이전트에게 줄 지시사항을 마크다운으로 적으세요' : '{\n  \n}'}
-      onChange={(e) => setText(e.target.value)}
-      onKeyDown={(e) => {
-        // Tab inserts two spaces instead of leaving the editor.
-        if (e.key !== 'Tab' || readonly) return;
-        e.preventDefault();
-        const el = e.currentTarget;
-        const { selectionStart: s, selectionEnd: end } = el;
-        setText(`${text.slice(0, s)}  ${text.slice(end)}`);
-        requestAnimationFrame(() => el.setSelectionRange(s + 2, s + 2));
-      }}
-    />
+    <>
+      {readonly ? null : (
+        <div id={hintId} className="hint raw-hint">
+          Tab은 공백 두 칸을 넣습니다. 편집기를 벗어나려면 Esc를 누른 뒤 Tab(또는 Shift+Tab)을 누르세요.
+        </div>
+      )}
+      <textarea
+        className={`raw ${markdown ? 'markdown' : 'code'}`}
+        value={text}
+        readOnly={readonly}
+        spellCheck={markdown}
+        aria-describedby={readonly ? undefined : hintId}
+        placeholder={markdown ? '# 에이전트에게 줄 지시사항을 마크다운으로 적으세요' : '{\n  \n}'}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={() => (escaped.current = false)}
+        onMouseDown={() => (escaped.current = false)}
+        onKeyDown={(e) => {
+          if (readonly) return;
+          if (e.key === 'Escape') {
+            escaped.current = true;
+            return;
+          }
+          if (e.key !== 'Tab') {
+            escaped.current = false;
+            return;
+          }
+          if (escaped.current || e.shiftKey) return; // let the browser move focus
+          // Tab inserts two spaces instead of leaving the editor.
+          e.preventDefault();
+          const el = e.currentTarget;
+          const { selectionStart: s, selectionEnd: end } = el;
+          setText(`${text.slice(0, s)}  ${text.slice(end)}`);
+          requestAnimationFrame(() => el.setSelectionRange(s + 2, s + 2));
+        }}
+      />
+    </>
   );
 }
 

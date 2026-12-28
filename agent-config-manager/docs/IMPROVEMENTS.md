@@ -8,8 +8,10 @@
 
 평가에서 나왔지만 아직 고치지 않은 문제입니다. 다음 실행이 우선 후보로 봅니다. 형식: `- [심각도·작업량] 내용 — 근거, 지적자, 처음 나온 날`
 
-- [low·S] 접근성 잔여: 탭 tabpanel·aria-controls·←→ 이동(roving tabindex), 색에만 의존하는 경고(모델 오타 호박색 테두리)에 텍스트 병기, 아이콘·행 버튼 aria-label, 단축키 힌트 표기(kbd, 플랫폼별 Ctrl/⌘)·`?` 도움말, window.confirm을 앱 대화상자로, `useModal` DOM 테스트 — 5명·검증자 A·B, 2026-12-25
-- [low·S] 원본 편집기 Tab 키가 공백 삽입에 갇힘(Esc로 이동 모드), 팔레트 항목 클릭 후 Esc가 input 밖이면 안 닫힘, 백업 비교 DiffDialog는 되돌리기 중에도 닫힘 — safety·검증자 B, 2026-12-25
+- [med·S] 다크 모드 강조색(#3b8cff) 위 흰 글자 대비 약 3.3:1(AA 미달): `.nav.on`·primary 버튼용 배경 변수를 분리(약 #1f6fe0, 약 4.8:1), 링크·링은 유지 — visual-design high, 2026-12-28
+- [low·S] 사이드바 ↑↓ 이동·`/` 검색 포커스, 경고 입력칸 포커스 링 겹침, 11px 보조 글자·`--warn` 대비, 원본 편집기 Tab 삽입이 브라우저 되돌리기 기록을 끊음(setRangeText), `?` 단축키 도움말 대화상자·단축키 보이는 kbd 병기(표·모델 칸 근처는 폭 회귀 위험) — product·newcomer·visual-design·safety, 2026-12-28
+- [low·S] 접근성 잔여: 탭·원본 편집기 DOM 테스트 없음, nextTabIndex(current=-1) 경계 테스트, 탭 title이 단축키만 담음, 색에만 의존하는 경고(모델 오타 호박색 테두리)에 텍스트 병기, 아이콘·행 버튼 aria-label, 단축키 힌트 kbd 표기·`?` 도움말, window.confirm을 앱 대화상자로, `useModal` DOM 테스트 — 5명·검증자 A·B, 2026-12-25
+- [low·S] 팔레트 항목 클릭 후 Esc가 input 밖이면 안 닫힘, 백업 비교 DiffDialog는 되돌리기 중에도 닫힘 — safety·검증자 B, 2026-12-25
 - [med·M] 큰 스키마 렌더 성능: 먼저 큰 픽스처로 입력 지연 측정, 이후 Field memo·텍스트 입력 blur/디바운스·content-visibility·Math.random id를 useId로 — 5명, 2026-12-22
 - [low·S] 모델 힌트: 입력 중 draft 기준 실시간 힌트, 적용 버튼 클릭 유실(blur 커밋 후 사라짐), 제안 버튼에 행 이름 aria-label, 짧은 ID 오탐, 일괄 바꾸기 새 값 힌트·fallback_models 포함·카테고리 표 반복 줄 정리, 모델 칸 폭 변화는 2026-12-27 열 min-width로 해결 — 검증자 A·B, 2026-12-26
 - [low·S] 팔레트 검색: 현재 값·에이전트 이름 검색, 라벨 없는 항목 행 높이 혼재, 점이 들어간 키 라벨 매칭 — 검증자 A·B·product, 2026-12-26
@@ -74,6 +76,18 @@ product 평가자 등이 제안한 새 기능입니다. 테마 1(새 기능) 실
 - [med·L] 프로필(프리셋) 저장·전환: 에이전트 모델 조합을 이름 붙여 저장 — 2026-12-20
 
 ## 실행 기록
+
+### 2026-12-28 18:35 KST (자동)
+
+- 테마: 6 키보드·접근성·성능. 평가 5명 평균 ≈3.7 (가독 4.0, 찾기 3.1, 편집 3.8, 안전 3.9, omoc 3.8). 평가자는 스크린샷 0~2장만 열고 코드 위주로 판단. 어드바이저는 5명 보고를 모두 받은 뒤 고르기 직전과 커밋 직전, 두 번 자문함. 검증 A(시각·동작) 4/4/4/4/4, 검증 B(코드) 정확성 4·안전 5·회귀 4·접근성 4·테스트 3. 둘 다 "나아짐", high 회귀 없음. A 지적(안내 줄이 textarea 아래라 첫 화면에 안 보임)은 편집기 위로 옮겨 수정, B 지적(Shift+←→ 탭 이동, 마우스 클릭 뒤 Esc 상태 유지)은 수정. 검증 후 평균 ≈4.0. 남음: 탭·편집기 DOM 테스트 없음(TOUR eval로만 확인).
+- 고른 문제 합표(요약): 탭 ←→·tabpanel — 5명 전원(product high) / 단축키 표기·힌트(`title="⌘K"` 고정은 Linux·Windows에서 틀림) — 5명 / 원본 편집기 Tab 함정 — safety high·newcomer med·product.
+- 고친 것:
+  1. 탭 줄 roving tabindex(←/→/Home/End, 순환), aria-controls·tabpanel·aria-labelledby, 전체 설정 검색 input aria-label. 순수 함수 `nextTabIndex` 테스트
+  2. 단축키 표기를 플랫폼별로(`modKey`/`shortcutLabel`): 설정 추가·저장·탭 툴팁과 aria-keyshortcuts. 보이는 kbd는 모델 칸 폭 회귀 위험 때문에 넣지 않음
+  3. 원본 편집기: Esc 다음 Tab/Shift+Tab으로 포커스 이탈, 안내 한 줄과 aria-describedby. TOUR 26 추가
+- 고르지 않음: 다크 강조색 대비(visual high 1명, 다음 후보 맨 위), 큰 스키마 성능(5명 "측정 먼저", 픽스처 없음), window.confirm→앱 대화상자(M), `?` 도움말(M), 사이드바 ↑↓.
+- 남은 과제 변화: 탭 roving·원본 Tab 함정 항목 제거, 다크 대비 med 신규, 키보드 잔여 low 신규, 접근성 잔여 갱신.
+- 테스트 64개, 타입 검사, 빌드 통과, 화면 오류 없음. TOUR eval로 탭 이동(원본 탭 포커스·tabindex 0·tabpanel 있음)과 Esc+Tab 이탈 확인.
 
 ### 2026-12-28 02:39 KST (자동)
 
