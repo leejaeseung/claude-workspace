@@ -194,7 +194,7 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
                             <Field key={k} ctx={ctx} schema={props[k]} path={[...path, name, k]} value={entry[k]} label={k} depth={1} />
                           ),
                         )}
-                        <Field ctx={ctx} schema={entrySchema} path={[...path, name]} value={obj[name]} label={`${name} 전체 설정`} depth={1} defaultOpen />
+                        <Field ctx={ctx} schema={entrySchema} path={[...path, name]} value={obj[name]} label={`${name} 전체 설정 (표·위 항목 포함)`} depth={1} />
                       </td>
                     </tr>
                   ) : null}

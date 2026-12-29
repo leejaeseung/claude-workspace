@@ -5,6 +5,7 @@
 // `agents` and `categories` behind; here they can come along (on by default), into "[opencode]", which
 // is where 5.x documents per-agent OpenCode settings.
 import { getAt, parseLoose, setAt, type Path } from './jsonc';
+import { AGENTS, NATIVE_AGENTS } from './omoc';
 
 export const OMO_SCHEMA_URL = 'https://raw.githubusercontent.com/code-yeongyu/oh-my-openagent/dev/assets/omo.schema.json';
 
@@ -64,6 +65,9 @@ const METADATA = new Set(['$schema', '_migrations', 'appliedMigrations']);
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const UNSAFE = new Set(['__proto__', 'constructor', 'prototype']);
 
+/** 4.x names the standalone 5.x engine calls differently (see NATIVE_AGENTS). */
+const RENAMED_IN_NATIVE: Record<string, string> = { metis: 'plan-consultant', momus: 'plan-reviewer' };
+
 export interface LegacyPlan {
   /** What goes under "[opencode]". */
   block: Record<string, unknown>;
@@ -106,6 +110,14 @@ export function planFromLegacy(legacy: unknown, opts: { includeAgents: boolean }
   if ('disabled_agents' in block || 'agents' in block) {
     // Upstream may have renamed some built-in agents in 5.x; names are copied as written, never converted here.
     notes.push('에이전트 이름은 그대로 복사합니다. 5.x에서 이름이 바뀐 에이전트는 끄기·모델 설정이 적용되지 않을 수 있으니 옮긴 뒤 이름을 확인하세요.');
+    const names = new Set<string>();
+    if (isObj(block.agents)) for (const n of Object.keys(block.agents)) names.add(n);
+    if (Array.isArray(block.disabled_agents)) for (const n of block.disabled_agents) if (typeof n === 'string') names.add(n);
+    const unknown = [...names].filter((n) => !Object.hasOwn(AGENTS, n) && !Object.hasOwn(NATIVE_AGENTS, n)).sort();
+    // Renames the app itself documents (NATIVE_AGENTS descriptions: "구 metis"); only relevant to [native].
+    const renamed = [...names].filter((n) => Object.hasOwn(RENAMED_IN_NATIVE, n)).sort();
+    if (unknown.length) notes.push(`이 앱이 아는 4.x·5.x 이름에 없는 에이전트: ${unknown.join(', ')}. 이름이 맞는지 확인하세요.`);
+    if (renamed.length) notes.push(`5.x [native]에서는 이름이 다른 에이전트: ${renamed.map((n) => `${n}→${RENAMED_IN_NATIVE[n]}`).join(', ')}. [opencode]로 옮기는 이 작업은 이름을 바꾸지 않습니다.`);
   }
   return { block, notImported: notImported.sort(), notes };
 }

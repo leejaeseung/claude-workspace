@@ -68,3 +68,11 @@ test('merge never overwrites values already in omo.jsonc and keeps its comments'
   assert.match(r.text, /\/\/ already there/);
   assert.ok((v as Record<string, unknown>).telemetry);
 });
+
+test('plan lists agent names the app does not know or that differ in [native]', () => {
+  const p = planFromLegacy({ agents: { metis: {}, oracle: {}, zzz: {} }, disabled_agents: ['momus', 'qqq'] }, { includeAgents: true });
+  const text = p.notes.join('\n');
+  assert.match(text, /없는 에이전트: qqq, zzz/);
+  assert.match(text, /이름이 다른 에이전트: metis→plan-consultant, momus→plan-reviewer/);
+  assert.doesNotMatch(text, /oracle/);
+});

@@ -131,6 +131,9 @@ export function MigrateDialog({ source, dest, home, onClose, onDone }: Props) {
                 <section>
                   <h3>이미 값이 있어 그대로 두는 설정 {result.merged.kept.length}개</h3>
                   <div className="hint">omo.jsonc에 있는 값을 덮어쓰지 않습니다(공식 마이그레이션과 같은 규칙).</div>
+                  {result.merged.kept.some((k) => Array.isArray(k.existing) || Array.isArray(k.legacy)) ? (
+                    <div className="hint">⚠ 목록 값(예: disabled_hooks)은 합치지 않고 omo.jsonc 쪽만 남깁니다. 4.x에만 있던 항목은 5.x에서 꺼지지 않으니 필요하면 직접 추가하세요.</div>
+                  ) : null}
                   <ul className="migrate-list">
                     {result.merged.kept.map((k) => (
                       <li key={k.path.join('.')}>
