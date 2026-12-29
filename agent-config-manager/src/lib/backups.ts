@@ -8,6 +8,7 @@ export function backupTime(name: string): Date | null {
 
 /** Local-time label such as "2026-12-20 18:34"; falls back to the raw name when it isn't a backup stamp. */
 export function backupLabel(name: string): string {
+  if (name.startsWith('original~')) return '처음 보관한 내용(고정)';
   const d = backupTime(name);
   if (!d) return name;
   const p = (n: number) => String(n).padStart(2, '0');

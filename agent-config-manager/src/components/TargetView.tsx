@@ -456,7 +456,7 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
       {backups ? (
         <div className="backups">
           <div className="row">
-            <strong>최근 백업 {backups.length}개 (최대 30개)</strong>
+            <strong>백업 {backups.length}개 (최근 30개 + 처음 보관한 내용)</strong>
             <button type="button" className="link" onClick={() => api.revealBackups()}>
               백업 폴더 열기
             </button>
@@ -465,7 +465,7 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
             </button>
           </div>
           <div className="muted small">백업에는 API 키 등 비밀 값이 들어 있을 수 있습니다. 백업 폴더는 본인만 읽을 수 있게 만들어집니다.</div>
-          {backups.length === 0 ? <div className="muted">아직 백업이 없습니다. 이미 있는 파일을 덮어쓸 때 이전 내용이 백업되며, 최근 30개만 보관합니다.</div> : null}
+          {backups.length === 0 ? <div className="muted">아직 백업이 없습니다. 이미 있는 파일을 덮어쓸 때 이전 내용이 백업되며, 최근 30개와 처음 보관한 내용 1개를 보관합니다.</div> : null}
           {backups.map((b) => (
             <div key={b} className="list-row">
               <code title={b}>{backupLabel(b)}</code>
@@ -525,7 +525,7 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
 
       <div className="target-body" id={`${tabsId}-panel`} role={!isMarkdown && target.schema ? 'tabpanel' : undefined} aria-labelledby={!isMarkdown && target.schema ? `${tabsId}-${tab}` : undefined}>
         {!loaded ? (
-          <div className="muted">불러오는 중…</div>
+          <div className="muted">{error ? '파일을 열지 못했습니다. 위 오류를 확인하세요. 아무것도 바뀌지 않았습니다.' : '불러오는 중…'}</div>
         ) : target.id === 'claude.user.state' ? (
           <McpOverview value={parsed.value} />
         ) : tab === 'raw' || isMarkdown || !target.schema ? (

@@ -9,6 +9,21 @@ import { parse, printParseErrorCode, type ParseError } from 'jsonc-parser';
 import type { Target } from './registry.ts';
 
 const KEEP_BACKUPS = 30;
+/** The first content the app ever backed up for a file is kept under this prefix and never rotated out. */
+export const ORIGINAL_PREFIX = 'original~';
+
+/**
+ * Strict UTF-8 decode. A lossy decode would turn invalid bytes into U+FFFD, and saving that text would
+ * destroy the original bytes for good, so such files are refused instead. Round-trip comparison (rather
+ * than TextDecoder fatal mode) keeps a leading BOM intact.
+ */
+export function decodeUtf8(buf: Buffer): string {
+  const text = buf.toString('utf8');
+  if (!Buffer.from(text, 'utf8').equals(buf)) {
+    throw new WriteError('UTF-8이 아닌 글자가 들어 있는 파일이라 열지 않았습니다. 저장하면 그 글자가 깨져 원본이 손상되므로 앱에서는 편집하지 않습니다. 다른 편집기에서 UTF-8로 저장한 뒤 다시 여세요.', 'encoding');
+  }
+  return text;
+}
 
 /**
  * Backup folder for a target. Project-scoped targets share an id across projects, so their path hash is
@@ -28,7 +43,7 @@ export interface ReadResult {
 
 export async function readTarget(t: Target): Promise<ReadResult> {
   try {
-    const text = await readFile(t.path, 'utf8');
+    const text = decodeUtf8(await readFile(t.path));
     return { text, hash: hashOf(text) };
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { text: null, hash: hashOf(null) };
@@ -39,7 +54,7 @@ export async function readTarget(t: Target): Promise<ReadResult> {
 export class WriteError extends Error {
   constructor(
     message: string,
-    readonly code: 'readonly' | 'conflict' | 'syntax' | 'missing' | 'noproject',
+    readonly code: 'readonly' | 'conflict' | 'syntax' | 'missing' | 'noproject' | 'encoding',
   ) {
     super(message);
   }
@@ -61,6 +76,10 @@ export function koreanFsError(e: unknown): string {
     EBUSY: '다른 프로그램이 사용 중이라 작업하지 못했습니다',
     EMFILE: '열린 파일이 너무 많습니다',
     ELOOP: '심볼릭 링크가 순환합니다',
+    EEXIST: '같은 이름의 파일이 이미 있습니다',
+    ENAMETOOLONG: '경로나 파일 이름이 너무 깁니다',
+    EXDEV: '다른 저장 장치로는 바로 옮길 수 없습니다',
+    EINVAL: '올바르지 않은 경로나 값입니다',
   };
   if (typeof code === 'string' && text[code]) return `${text[code]}${where} [${code}]`;
   return e instanceof Error ? e.message : String(e);
@@ -111,6 +130,7 @@ export async function writeTarget(t: Target, text: string, expectedHash: string,
   }
 
   let backupPath: string | null = null;
+  let firstBytes: Buffer | null = null;
   if (current.text !== null) {
     const dir = backupDir(t, backupRoot);
     // Backups may contain API keys: owner-only.
@@ -120,7 +140,7 @@ export async function writeTarget(t: Target, text: string, expectedHash: string,
     // Back up the exact bytes that were checked against expectedHash (re-read once, then verified),
     // so a change between the check and the copy can't slip into the backup.
     const bytes = await readFile(real);
-    if (hashOf(bytes.toString('utf8')) !== current.hash) {
+    if (hashOf(decodeUtf8(bytes)) !== current.hash) {
       throw new WriteError('저장하는 사이에 다른 프로그램이 이 파일을 바꿨습니다. 다시 불러온 뒤 시도하세요.', 'conflict');
     }
     // Two saves within the same millisecond must not share a backup name. "wx" fails if the name exists;
@@ -134,6 +154,7 @@ export async function writeTarget(t: Target, text: string, expectedHash: string,
         if ((e as NodeJS.ErrnoException).code !== 'EEXIST' || n >= 999) throw e;
       }
     }
+    firstBytes = bytes;
   }
 
   await mkdir(dirname(real), { recursive: true });
@@ -150,7 +171,14 @@ export async function writeTarget(t: Target, text: string, expectedHash: string,
   }
   // Rotate only after a successful write.
   // A rotation failure must not turn a completed save into a reported failure.
-  if (backupPath) await pruneBackups(dirname(backupPath)).catch(() => {});
+  if (backupPath) {
+    // Keep the first backed-up content for good (rotation would drop it after 30 saves). Only after a
+    // successful write, so a failed save leaves no new files behind.
+    const dir = dirname(backupPath);
+    const hasOriginal = (await readdir(dir).catch(() => [] as string[])).some((f) => f.startsWith(ORIGINAL_PREFIX));
+    if (!hasOriginal && firstBytes) await writeFile(join(dir, `${ORIGINAL_PREFIX}${basename(t.path)}`), firstBytes, { mode: 0o600, flag: 'wx' }).catch(() => {});
+    await pruneBackups(dir).catch(() => {});
+  }
   return { hash: hashOf(text), backupPath };
 }
 
@@ -198,13 +226,15 @@ async function modeOf(path: string): Promise<number> {
 }
 
 async function pruneBackups(dir: string) {
-  const files = (await readdir(dir)).sort();
+  const files = (await readdir(dir)).filter((f) => !f.startsWith(ORIGINAL_PREFIX)).sort();
   for (const f of files.slice(0, Math.max(0, files.length - KEEP_BACKUPS))) await rm(join(dir, f), { force: true });
 }
 
 export async function listBackups(t: Target, backupRoot: string): Promise<string[]> {
   try {
-    return (await readdir(backupDir(t, backupRoot))).sort().reverse();
+    const all = (await readdir(backupDir(t, backupRoot))).sort();
+    // Newest first; the pinned first-ever content goes last.
+    return [...all.filter((f) => !f.startsWith(ORIGINAL_PREFIX)).reverse(), ...all.filter((f) => f.startsWith(ORIGINAL_PREFIX))];
   } catch {
     return [];
   }
@@ -215,7 +245,7 @@ export async function readBackup(t: Target, name: string, backupRoot: string): P
   if (name !== basename(name) || !(await listBackups(t, backupRoot)).includes(name)) {
     throw new WriteError('없는 백업입니다.', 'missing');
   }
-  return readFile(join(backupDir(t, backupRoot), name), 'utf8');
+  return decodeUtf8(await readFile(join(backupDir(t, backupRoot), name)));
 }
 
 /** Restores a backup (by file name from listBackups) through the same safe write path. */
@@ -223,6 +253,6 @@ export async function restoreBackup(t: Target, name: string, expectedHash: strin
   if (!(await listBackups(t, backupRoot)).includes(name) || name !== basename(name)) {
     throw new WriteError('없는 백업입니다.', 'missing');
   }
-  const text = await readFile(join(backupDir(t, backupRoot), name), 'utf8');
+  const text = decodeUtf8(await readFile(join(backupDir(t, backupRoot), name)));
   return writeTarget(t, text, expectedHash, backupRoot, projectRoot);
 }

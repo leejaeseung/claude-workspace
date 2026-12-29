@@ -7,7 +7,13 @@
 ## 남은 과제
 
 평가에서 나왔지만 아직 고치지 않은 문제입니다. 다음 실행이 우선 후보로 봅니다. 형식: `- [심각도·작업량] 내용 — 근거, 지적자, 처음 나온 날`
-
+- [med·M] 크래시 대비 편집 초안 자동 보관은 5명 중 3명(omoc·product high, newcomer) 지적으로 우선순위 상승. 비밀 마스킹·해시 충돌 설계가 선결 — 2026-12-30
+- [med·S] BOM이 있는 파일은 저장이 syntax 오류로 막힘(jsonc-parser가 BOM을 InvalidSymbol로 봄, 읽을 때 떼고 저장 때 붙이기 검토), 루트가 배열이면 `setAt`이 던진 예외를 TargetView commit이 잡지 않아 화면 반응 없음 — safety, 2026-12-30
+- [med·S] Windows·Linux는 Ctrl+R·F5·개발자 도구 새로고침이 미보호(2026-12-20의 새로고침 메뉴 제거는 macOS만, main.ts:211). `before-input-event`로 dirty일 때만 막고 `did-start-navigation`에서 rendererDirty 초기화(메뉴 전체 제거는 Edit 단축키 회귀 위험) — safety, 2026-12-30
+- [med·S] 문법이 깨진 백업은 복원이 거부됨: "그래도 복원" 확인 경로와 명시 문구 — omoc·newcomer·product, 2026-12-30
+- [low·S] 오류 문구 한국어화 잔여: 렌더러 `e.message` 직접 표시 약 15곳(TargetView·App·MigrateDialog), IPC "Error invoking remote method" 접두어, 알 수 없는 코드의 영어 원문 — newcomer·omoc, 2026-12-30
+- [low·S] 인코딩 오류로 열지 못한 파일은 읽기 전용으로라도 보여 주기(지금은 본문에 오류 안내만), 첫 저장 직후 백업 목록에 같은 내용이 두 줄(고정본 시각 표기), 깨진 심볼릭 링크·rename 한계(EBUSY 안내) — 검증자 A·B·safety, 2026-12-30
+- [low·S] 저장 확인창 모델 오타 호박색 한 줄, 되돌리기 버튼 위험 변형·비밀 경고 위계, window.confirm 4곳을 앱 대화상자로, 새 파일 안내 문단 분리 — visual-design, 2026-12-30
 - [med·S] 다크 모드 강조색(#3b8cff) 위 흰 글자 대비 약 3.3:1(AA 미달): `.nav.on`·primary 버튼용 배경 변수를 분리(약 #1f6fe0, 약 4.8:1), 링크·링은 유지 — visual-design high, 2026-12-28
 - [low·S] 사이드바 ↑↓ 이동·`/` 검색 포커스, 경고 입력칸 포커스 링 겹침, 11px 보조 글자·`--warn` 대비, 원본 편집기 Tab 삽입이 브라우저 되돌리기 기록을 끊음(setRangeText), `?` 단축키 도움말 대화상자·단축키 보이는 kbd 병기(표·모델 칸 근처는 폭 회귀 위험) — product·newcomer·visual-design·safety, 2026-12-28
 - [low·S] 접근성 잔여: 탭·원본 편집기 DOM 테스트 없음, nextTabIndex(current=-1) 경계 테스트, 탭 title이 단축키만 담음, 색에만 의존하는 경고(모델 오타 호박색 테두리)에 텍스트 병기, 아이콘·행 버튼 aria-label, 단축키 힌트 kbd 표기·`?` 도움말, window.confirm을 앱 대화상자로, `useModal` DOM 테스트 — 5명·검증자 A·B, 2026-12-25
@@ -76,6 +82,18 @@ product 평가자 등이 제안한 새 기능입니다. 테마 1(새 기능) 실
 - [med·L] 프로필(프리셋) 저장·전환: 에이전트 모델 조합을 이름 붙여 저장 — 2026-12-20
 
 ## 실행 기록
+
+### 2026-12-30 02:42 KST (자동)
+
+- 테마: 3 안전·견고성. 평가 5명 평균 ≈3.7 (가독 4.0, 찾기 3.0, 편집 4.0, 안전 3.7, omoc 3.6). 평가자는 스크린샷 0~5장만 열고 코드 위주로 판단. 어드바이저는 고르기 직전에 한 번 자문함(UTF-8 판정을 TextDecoder fatal 대신 왕복 비교로 하라는 조언 반영). 검증 A(시각) 4/4/4/5/4, 검증 B(코드) 정확성 4.5·안전 4.5·회귀 4·접근성 3→수정·테스트 3.5→BOM 단언 보강. 둘 다 "나아짐", high 회귀 없음. 검증 후 평균 ≈4.1.
+- 고른 문제 합표(요약): 최초 원본 소실 — 5명 중 4명(product high) / 잘못된 UTF-8 손상 — safety high, newcomer·omoc·product / 크래시 초안 — omoc·product high(M이라 보류) / 오류 문구 영어 잔여 — newcomer·omoc.
+- 고친 것:
+  1. 잘못된 UTF-8 파일·백업은 열기·저장·비교·복원을 `encoding` 오류로 거부(왕복 비교라 BOM 유지). 치환 문자로 원본 바이트가 영구 손상되던 문제 — 해결 (safety high 외 3명). 로드 실패 때 본문이 "불러오는 중…"으로 남던 것은 오류 안내로 수정(검증 B)
+  2. 파일별 처음 보관한 백업을 `original~<파일>`로 고정(저장 성공 뒤에만 생성, 30개 순환 제외, 목록 맨 끝 "처음 보관한 내용(고정)"). 이미 30개를 넘긴 사용자는 진짜 최초본이 아니라 업데이트 뒤 첫 저장 내용 — 해결 (4명)
+  3. errno 한국어 문구 4종(EEXIST·ENAMETOOLONG·EXDEV·EINVAL) 추가 — 일부 해결 (newcomer·omoc)
+- 고르지 않음: 크래시 초안 보관(M), Windows·Linux 새로고침 보호, 깨진 백업 복원, 4.x→5.x 이름 변환(업스트림 확인 전), 저장 확인창 오타 경고, window.confirm 통일.
+- 테스트 71개, 타입 검사, 빌드 통과, 화면 31장 오류 없음.
+- 남은 과제 변화: 위 신규 7건, 순환 항목 축소.
 
 ### 2026-12-29 18:35 KST (자동)
 

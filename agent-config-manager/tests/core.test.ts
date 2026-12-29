@@ -166,7 +166,7 @@ test('backups: project-scoped targets in different folders do not share a backup
     const a = await mk('a');
     const b = await mk('b');
     await writeTarget(a, '{"n":1}', (await readTarget(a)).hash, join(dir, 'bk'));
-    assert.equal((await listBackups(a, join(dir, 'bk'))).length, 1);
+    assert.equal((await listBackups(a, join(dir, 'bk'))).length, 2); // the backup + the pinned first content
     assert.equal((await listBackups(b, join(dir, 'bk'))).length, 0);
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -233,7 +233,7 @@ test('backups: saves within the same millisecond never overwrite each other\'s b
     } as DateConstructor;
     for (let i = 1; i <= 3; i++) await writeTarget(t, `{"n":${i}}`, (await readTarget(t)).hash, join(dir, 'bk'));
     globalThis.Date = RealDate;
-    const names = await listBackups(t, join(dir, 'bk'));
+    const names = (await listBackups(t, join(dir, 'bk'))).filter((n) => !n.startsWith('original~'));
     assert.equal(names.length, 3);
     // Newest first: the listing order must follow save order even within one millisecond.
     assert.deepEqual(await Promise.all(names.map((n) => readBackup(t, n, join(dir, 'bk')))), ['{"n":2}', '{"n":1}', '{"n":0}']);
@@ -341,5 +341,57 @@ test('write: a file without write permission (0444) is refused, content and back
     assert.equal(await readFile(t.path, 'utf8'), '{"model": "opus"}\n');
     assert.equal((await listBackups(t, backups)).length, 0);
     await chmod(t.path, 0o644);
+  });
+});
+
+test('encoding: a file with invalid UTF-8 is refused instead of being rewritten with U+FFFD', async () => {
+  await sandbox(async (home, backups) => {
+    const t = findTarget({ home, project: null }, 'claude.user.settings')!;
+    await mkdir(join(home, '.claude'), { recursive: true });
+    const raw = Buffer.concat([Buffer.from('{"a":"'), Buffer.from([0xff, 0xfe]), Buffer.from('"}')]);
+    await writeFile(t.path, raw);
+    await assert.rejects(readTarget(t), (e: WriteError) => e.code === 'encoding');
+    await assert.rejects(writeTarget({ ...t, exists: true }, '{}', hashOf('x'), backups), (e: WriteError) => e.code === 'encoding');
+    assert.deepEqual(await readFile(t.path), raw); // untouched, no backup made
+    assert.deepEqual(await listBackups(t, backups), []);
+  });
+});
+
+test('encoding: a BOM and multi-byte text survive; an invalid-UTF-8 backup cannot be restored', async () => {
+  await sandbox(async (home, backups) => {
+    const t = findTarget({ home, project: null }, 'claude.user.settings')!;
+    await mkdir(join(home, '.claude'), { recursive: true });
+    await writeFile(t.path, '\uFEFF{"a":"한글"}');
+    const r = await readTarget(t);
+    assert.equal(r.text, '\uFEFF{"a":"한글"}'); // BOM kept by the strict decode
+    const w = await writeTarget({ ...t, exists: true }, '{"a":"b"}', r.hash, backups);
+    const [name] = await listBackups(t, backups);
+    // Corrupt the backup on disk: restore and compare must refuse rather than decode lossily.
+    await writeFile(w.backupPath!, Buffer.from([0x7b, 0xff, 0x7d]));
+    await assert.rejects(readBackup(t, name, backups), (e: WriteError) => e.code === 'encoding');
+    await assert.rejects(restoreBackup(t, name, w.hash, backups), (e: WriteError) => e.code === 'encoding');
+    assert.equal(await readFile(t.path, 'utf8'), '{"a":"b"}');
+  });
+});
+
+test('backups: the first backed-up content is pinned and survives the 30-backup rotation', async () => {
+  await sandbox(async (home, backups) => {
+    const t = findTarget({ home, project: null }, 'claude.user.settings')!;
+    await mkdir(join(home, '.claude'), { recursive: true });
+    await writeFile(t.path, '{"n":0}');
+    let hash = (await readTarget(t)).hash;
+    for (let i = 1; i <= 35; i++) {
+      const text = `{"n":${i}}`;
+      hash = (await writeTarget({ ...t, exists: true }, text, hash, backups)).hash;
+    }
+    const names = await listBackups(t, backups);
+    assert.equal(names.length, 31); // 30 rotating + the pinned original
+    const pinned = names[names.length - 1];
+    assert.ok(pinned.startsWith('original~'));
+    assert.equal(await readBackup(t, pinned, backups), '{"n":0}');
+    // Restoring the pinned one works through the normal path and does not create another pinned file.
+    await restoreBackup(t, pinned, hash, backups);
+    assert.equal(await readFile(t.path, 'utf8'), '{"n":0}');
+    assert.equal((await listBackups(t, backups)).filter((n) => n.startsWith('original~')).length, 1);
   });
 });
