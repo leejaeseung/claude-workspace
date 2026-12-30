@@ -8,6 +8,8 @@
   --border: #e0e0e5;
   --accent: #0a66d8;
   --accent-text: #ffffff;
+  /* Fill behind --accent-text; split from --accent so dark mode can meet AA contrast. */
+  --accent-bg: var(--accent);
   --input: #ffffff;
   --warn: #b25e00;
   --warn-bg: #fff4e0;
@@ -36,6 +38,7 @@
     --muted: #9a9aa0;
     --border: #3a3a3d;
     --accent: #3b8cff;
+    --accent-bg: #1f6fe0;
     --input: #1a1a1b;
     --warn: #ffb35c;
     --warn-bg: #3b2c14;
@@ -81,8 +84,8 @@ button:disabled {
   cursor: default;
 }
 button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-bg);
+  border-color: var(--accent-bg);
   color: var(--accent-text);
 }
 button.link {
@@ -138,7 +141,7 @@ button.icon {
   border-radius: 6px;
 }
 .nav.on {
-  background: var(--accent);
+  background: var(--accent-bg);
   color: var(--accent-text);
 }
 .nav > span:first-child {
@@ -465,7 +468,7 @@ textarea.input {
   padding: 4px 12px;
 }
 .segmented button.on {
-  background: var(--accent);
+  background: var(--accent-bg);
   color: var(--accent-text);
 }
 /* "Unset" means no key in the file, so it must not look like an applied value. */
@@ -632,7 +635,7 @@ details.field.focused > summary {
   margin: 6px 0;
 }
 .tabs .add-btn {
-  background: var(--accent);
+  background: var(--accent-bg);
   color: var(--accent-text);
   margin-left: 8px;
 }

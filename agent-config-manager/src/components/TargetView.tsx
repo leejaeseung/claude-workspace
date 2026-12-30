@@ -559,8 +559,8 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
           <button type="button" disabled={!future.length} onClick={redo} title={`Shift+${undoKey()}`}>
             다시 실행
           </button>
-          <button type="button" disabled={!dirty} onClick={() => loaded && commit(loaded.base)} title="불러온 상태로 되돌립니다 (실행 취소 가능)">
-            모두 되돌리기
+          <button type="button" disabled={!dirty} onClick={() => loaded && commit(loaded.base)} title="이 화면의 저장 전 변경을 모두 버리고 불러온 상태로 돌립니다. 파일은 바뀌지 않고, 실행 취소로 되살릴 수 있습니다">
+            변경 모두 버리기
           </button>
           <button type="button" className="primary" disabled={!dirty} title={`${shortcutLabel('S')} (변경 내용을 먼저 확인합니다)`} aria-keyshortcuts="Control+S Meta+S" onClick={() => (setReviewText(text), setReviewing(true))}>
             변경 확인 후 저장…

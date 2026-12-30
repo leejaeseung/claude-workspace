@@ -19,7 +19,7 @@ oh-my-opencode(OpenCode 플러그인), oh-my-openagent, Claude Code, pi의 설�
   - 목록 항목은 눌러서 바로 고치고, ↑↓로 순서를 바꾸고, 여러 줄을 붙여넣어 한 번에 추가합니다
   - 템플릿으로 추가: MCP 서버(filesystem, playwright, context7 등), pi 프로바이더(Ollama, LM Studio, OpenRouter), omo 에이전트·카테고리
   - Claude Code 권한 규칙 도우미: 도구를 고르고 대상을 입력하면 `Bash(npm run test *)` 형식으로 만들어 줍니다
-  - 실행 취소·다시 실행 (⌘Z / ⇧⌘Z, 최근 200단계), 모두 되돌리기
+  - 실행 취소·다시 실행 (⌘Z / ⇧⌘Z, 최근 200단계), 변경 모두 버리기
 - **안전한 저장**
   - 바꾼 키만 고칩니다(주석·키 순서·모르는 키 보존)
   - 저장 전에 바뀌는 줄을 보여 줍니다

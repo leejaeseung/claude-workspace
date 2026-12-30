@@ -226,7 +226,7 @@ export const TARGETS: TargetDef[] = [
     kind: 'jsonc',
     schema: 'omoc',
     readonly: false,
-    note: 'OpenCode 플러그인 oh-my-opencode(4.x)가 읽는 설정입니다. 저장한 뒤 OpenCode를 다시 시작하면 적용됩니다. 주석은 그대로 보존됩니다.',
+    note: 'OpenCode 플러그인 oh-my-opencode(4.x)가 읽는 설정입니다. 저장한 뒤 OpenCode를 다시 시작하면 적용됩니다. 폼으로 고친 값 밖의 주석은 보존됩니다.',
     candidates: (e) => opencodeRoots(e).flatMap(omocCandidates),
     createAt: (e) => omocNew(e.opencodeConfigDir || opencodeDir(e)),
   },
@@ -252,7 +252,7 @@ export const TARGETS: TargetDef[] = [
     kind: 'jsonc',
     schema: 'omo',
     readonly: false,
-    note: 'OpenCode 플러그인 설정은 [opencode] 블록에 들어갑니다. 주석과 키 순서는 그대로 보존됩니다. OMO_PROFILE로 고른 profiles.<이름> 블록이 공통 설정 위에 덮어씌워집니다.',
+    note: 'OpenCode 플러그인 설정은 [opencode] 블록에 들어갑니다. 폼으로 고친 값 밖의 주석과 키 순서는 그대로 보존됩니다. OMO_PROFILE로 고른 profiles.<이름> 블록이 공통 설정 위에 덮어씌워집니다.',
     candidates: (e) => [join(e.home, '.omo', 'omo.jsonc'), join(e.home, '.omo', 'omo.json')],
   },
   {

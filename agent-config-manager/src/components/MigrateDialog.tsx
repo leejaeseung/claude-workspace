@@ -161,7 +161,7 @@ export function MigrateDialog({ source, dest, home, onClose, onDone }: Props) {
                 <ul>
                   <li>이 앱은 원래 파일을 지우거나 옮기지 않습니다. 다만 5.x가 처음 실행될 때 원래 파일을 <code>~/.omo/migration-backup-…</code> 폴더로 옮길 수 있다고 업스트림 개발 문서에 적혀 있으니, 필요하면 원래 파일을 직접 복사해 두세요.</li>
                   <li>
-                    5.x로 바꾸려면 터미널에서 <code>bunx oh-my-openagent install</code>을 실행하세요. <code>opencode.json</code>의 <code>plugin</code>에 <code>"oh-my-openagent"</code>가 등록됩니다.
+                    업스트림 문서 기준(이 앱이 확인한 것은 아닙니다): 5.x로 바꾸려면 터미널에서 <code>bunx oh-my-openagent install</code>을 실행하면 <code>opencode.json</code>의 <code>plugin</code>에 <code>"oh-my-openagent"</code>가 등록될 수 있습니다. 실행 전 최신 안내를 확인하세요.
                   </li>
                 </ul>
                 <details className="migrate-notes">

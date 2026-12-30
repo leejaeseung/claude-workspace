@@ -91,7 +91,7 @@ AI 코딩 에이전트(oh-my-opencode, oh-my-openagent, Claude Code, pi)의 설�
 │  • 로컬 설정   │  허용 규칙       Bash(npm test *)  ✕  [+ 추가]   │
 │  • CLAUDE.md │  환경 변수       ANTHROPIC_API_KEY ●●●●●  👁     │
 │ pi           │  ...                                            │
-│ omo          │                       [되돌리기] [변경 3건 저장…] │
+│ omo          │                       [변경 모두 버리기] [변경 확인 후 저장…] │
 └──────────────┴────────────────────────────────────────────────┘
 ```
 
