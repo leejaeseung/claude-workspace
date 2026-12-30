@@ -217,6 +217,33 @@ export async function projectStatus(dir: string): Promise<ProjectStatus> {
   return { exists: true, writable, folders };
 }
 
+export interface ProjectIssue {
+  /** Target id the issue belongs to (the renderer jumps there). */
+  id: string;
+  kind: 'syntax' | 'duplicate';
+  text: string;
+}
+
+/**
+ * Read-only check of the project-scope files that exist: syntax errors, and CLAUDE.md present in both
+ * places (the app shows only the first). Never returns file contents, and never writes.
+ */
+export async function projectIssues(targets: Target[], projectRoot: string): Promise<ProjectIssue[]> {
+  const out: ProjectIssue[] = [];
+  for (const t of targets) {
+    if (t.scope !== 'project' || !t.exists || t.kind === 'markdown') continue;
+    try {
+      const err = syntaxError(decodeUtf8(await readFile(t.path)), t.kind);
+      if (err) out.push({ id: t.id, kind: 'syntax', text: `${t.label}: ${err}` });
+    } catch {
+      // Unreadable or not UTF-8: opening the file reports that itself.
+    }
+  }
+  const both = await Promise.all([join(projectRoot, 'CLAUDE.md'), join(projectRoot, '.claude', 'CLAUDE.md')].map((q) => stat(q).then((x) => x.isFile(), () => false)));
+  if (both[0] && both[1]) out.push({ id: 'claude.project.memory', kind: 'duplicate', text: 'CLAUDE.md와 .claude/CLAUDE.md가 둘 다 있습니다. 이 앱은 앞의 CLAUDE.md만 보여 줍니다.' });
+  return out;
+}
+
 async function modeOf(path: string): Promise<number> {
   try {
     return (await stat(path)).mode & 0o777;

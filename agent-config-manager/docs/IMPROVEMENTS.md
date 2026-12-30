@@ -6,7 +6,8 @@
 
 ## 남은 과제
 
-- [low·S] 화면 번호 26이 두 개(26-bulk-model-preview, 26-raw-editor-hint), registry.ts 286행 "읽지 않으니 적용되지 않습니다" 단정, 표 안 "전체 기본값" 라벨 구분(모델 칸 폭 유지 필요) — 검증 A·B·newcomer, 2026-12-30
+- [low·S] 저장 rename 직전 해시 재확인 없음, 임시 파일명이 pid 기반(동시 저장 충돌 가능), 점검 이슈 긴 문구 줄바꿈·파일 크기 상한·심볼릭 링크 읽기 — safety·검증 A·B, 2026-12-31
+- [low·S] 화면 번호 26이 두 개(26-bulk-model-preview, 26-raw-editor-hint), 표 안 "전체 기본값" 라벨 구분(모델 칸 폭 유지 필요) — 검증 A·B·newcomer, 2026-12-30 / TOUR에 문제 있는 프로젝트(문법 오류·CLAUDE.md 중복) 픽스처와 단계 추가(2026-12-31)
 
 평가에서 나왔지만 아직 고치지 않은 문제입니다. 다음 실행이 우선 후보로 봅니다. 형식: `- [심각도·작업량] 내용 — 근거, 지적자, 처음 나온 날`
 - [med·M] 크래시 대비 편집 초안 자동 보관은 5명 중 3명(omoc·product high, newcomer) 지적으로 우선순위 상승. 비밀 마스킹·해시 충돌 설계가 선결 — 2026-12-30
@@ -26,8 +27,8 @@
 - [low·S] 백업 비교 대화상자: 닫을 때 포커스 복귀, 안내문 aria-describedby, 비활성 되돌리기 버튼 title, "⋯"에 생략 줄 수 — 검증자 A·B, 2026-12-23
 - [high·S] (2026-12-29 이름 안내까지 추가, 변환 미완) 4.x→5.x 옮기기 시 disabled_agents·agents 이름 변환(metis→plan-consultant 등) 업스트림 확인 후 반영, 옮긴 키 5.x 스키마 검증. 2026-12-28에 "이름은 그대로 복사" 경고 문구만 추가했고 변환은 아직 — product·omoc-power·safety, 2026-12-23, 2026-12-28
 - [low·S] 사용 토글 aria-pressed·설명 텍스트, 상세 카드 고정 필드와 전체 설정 중복 제거, 미설정 행 고정 필드 초기화 시 빈 {} 정리 — 검증자 A·B, 2026-12-23
-- [med·S] 관리형 설정 경로가 macOS 고정(registry.ts MANAGED_DIR; 2026-12-28 safety high·omoc med 재지적, 값싼 안: 비 macOS에서 "이 OS의 관리형 경로는 확인하지 못했습니다" 표시), Linux·Windows 경로는 업스트림 확인 후 분기(평가자 경로는 기억 기반이라 미반영) — safety·visual-design·omoc-power·newcomer, 2026-12-22, 2026-12-25
-- [med·S] Claude Code 안내 문구(bypassPermissions·우선순위 등) 업스트림 문서와 대조·완화 — safety, 2026-12-22
+- [low·S] 관리형 설정 경로: 비 macOS 안내는 2026-12-31 완료. Linux·Windows 실제 경로는 업스트림 문서 확인 후 분기 — safety 외, 2026-12-22, 2026-12-31
+- [med·S] Claude Code 안내 문구(bypassPermissions·우선순위 등) 업스트림 문서와 대조·완화 — safety, 2026-12-22 (2026-12-31: 관리형·pi 신뢰·구버전 문구는 완화, bypassPermissions 문구는 newcomer의 "바꾸면 안 되는 것"이라 유지)
 - [med·S] 이번 변경 전에 쌓인 프로젝트 범위 백업(`backups/<tool>/<id>/`)이 새 폴더 규칙 때문에 목록에 안 보임. 구 위치 폴백 또는 이전 필요. 프로젝트 폴더를 옮기면 같은 현상 — 검증자 B, 2026-12-20
 - [low·S] Cmd+R 새로고침 메뉴는 제거했지만 렌더러 비정상 종료·개발자 도구 새로고침은 미보호. main의 상태 머신(forceClose·quitting)은 테스트 없음 — 검증자 B, 2026-12-20 22:25
 - [low·S] 깨진 심볼릭 링크는 저장 시 일반 파일로 바뀜(이전과 동일), 테스트 없음 — 검증자 B, 2026-12-20
@@ -70,6 +71,7 @@
 
 ## 기능 아이디어
 
+
 product 평가자 등이 제안한 새 기능입니다. 테마 1(새 기능) 실행이 우선 후보로 봅니다. 형식: `- [가치·작업량] 내용 — 제안자, 날짜`
 
 - [med·M] (2026-12-29에 팔레트의 이름·값 검색까지 완료. 남음: 다른 파일·도구까지 전역 검색과 이동, 한글 동의어) 설정 검색(Ctrl/Cmd+K로 기존 설정 추가 팔레트 재사용이 최소 단위, 헤더 검색창은 세로 공간 때문에 비권장; 이번 평가 4명 high) (모든 키·한글 라벨·설명 대상, 결과에서 바로 이동) — 남은 과제에서 승격, 2026-12-20
@@ -78,11 +80,23 @@ product 평가자 등이 제안한 새 기능입니다. 테마 1(새 기능) 실
 - [med·S] 백업 비교에 "전체 보기" 토글(생략 줄 수 표시), 복원 후 포커스 복귀 — visual-design·검증자 A, 2026-12-23
 - [med·S] 에이전트 모델 일괄 교체(표 위 한 줄, 영향 행 미리보기, 한 번의 편집) — product, 2026-12-23
 - [high·M] Claude Code 유효값(병합) 읽기 전용 보기(2026-12-28에 최소 단위인 "다른 범위에도 설정됨" 칩은 완료, 남음: 우선순위를 반영한 병합 유효값·출처 이동 링크. 우선순위는 업스트림 확인 후): managed/local/project/user 출처 칩. 최소 단위는 프로젝트 화면 행에 "다른 범위에도 설정됨(값)" 칩(읽기 전용, 이미 읽은 파일끼리 비교). 어느 쪽이 이기는지는 업스트림 문서 확인 전에는 단정하지 않기 — product·omoc-power·newcomer·visual-design, 2026-12-22, 2026-12-25 재확인
-- [med·M] 새 편집 대상 파일: `.claude/agents|commands|skills/*.md`(프런트매터 폼, 처음엔 읽기·본문 편집), `~/.claude/keybindings.json`, pi SYSTEM.md·keybindings.json·프로젝트 `.pi/models.json`, opencode.json(plugin·model·small_model; provider는 키 이름만 추출해 모델 후보로, 비밀 값 가림) — product·omoc-power·newcomer·visual-design·safety, 2026-12-22, 2026-12-25 재확인
-- [med·M] Claude 설정 주요 항목에 훅(hooks) 그룹(이벤트별 matcher·command 목록) — omoc-power, 2026-12-25
+- [med·M] 새 편집 대상 파일: `.claude/agents|commands|skills/*.md`(프런트매터 폼, 처음엔 읽기·본문 편집), `~/.claude/keybindings.json`, pi SYSTEM.md·keybindings.json·프로젝트 `.pi/models.json`, opencode.json(plugin·model·small_model; provider는 키 이름만 추출해 모델 후보로, 비밀 값 가림) — product·omoc-power·newcomer·visual-design·safety, 2026-12-22, 2026-12-25 재확인 (2026-12-31 재확인, 3명 high. safety 설계 메모: main에서 목록 나열·이름 `^[\w.-]+\.md$` 검증, id는 `claude.project.agent:<이름>`+basename 강제, 처음엔 본문 편집만, 새 파일은 realpath가 프로젝트 안인지 검사, assertProjectFolder 한 단계 제한은 대상별 예외로. pi 프로젝트 models.json은 pi가 읽는지 업스트림 확인 후)
+- [med·M] Claude 설정 주요 항목에 훅(hooks) 그룹(이벤트별 matcher·command 목록) — omoc-power, 2026-12-25 (2026-12-31 omoc high 재지적, command 변경 경고 필요)
+- [med·M] 프로젝트 점검 2단계: 공유 파일의 비밀 값 "git 커밋 시 노출" 경고, `.gitignore`에 settings.local.json·CLAUDE.local.md가 있는지, 점검 칩 UI — product·safety, 2026-12-31
 - [med·L] 프로필(프리셋) 저장·전환: 에이전트 모델 조합을 이름 붙여 저장 — 2026-12-20
 
 ## 실행 기록
+
+### 2026-12-31 02:40 KST (자동)
+
+- 테마: 5 범위 확장. 평가 5명 평균 ≈3.7 (가독 4.0, 찾기 3.0, 편집 4.0, 안전·신뢰 ≈3.9, omoc ≈3.6). 평가자는 스크린샷 3~4장과 일부 코드만 확인. 어드바이저는 고르기 직전과 커밋 직전 두 번 자문함(3번째 후보는 안전장치 위험으로 보류하라는 조언 반영). 검증 A(시각) 4/4/4/4/3, 검증 B(코드) 정확성 4·안전 5·회귀 4·접근성 3→aria-hidden·포커스 링 수정·테스트 3.5. 둘 다 "나아짐(소폭)", high 회귀 없음. 검증 후 평균 ≈3.9.
+- 고른 문제 합표(요약): 프로젝트 점검 확장 — 5명 전원(visual·product high) / 관리형 경로 macOS 고정 — safety high / `.claude/agents|commands|skills` 편집 — 3명 high(M, 보류) / Claude hooks — omoc high(M, 보류).
+- 고친 것:
+  1. 프로젝트 점검 확장(읽기 전용): 프로젝트 파일의 문법 오류를 사이드바 배지 "문법 오류"와 이동 링크로, CLAUDE.md·.claude/CLAUDE.md가 둘 다 있을 때 경고. 파일 내용은 렌더러로 보내지 않고 자동 생성 없음 — 해결 (5명). 테스트 추가
+  2. 관리형 설정: macOS 외에는 경로를 몰라 목록에서 빼고 "이 OS의 경로는 확인하지 못했습니다" 안내, 우선순위·구버전·pi 신뢰 문구를 "업스트림 기준"으로 완화 — 해결 (safety·omoc·newcomer). bypassPermissions 문구는 newcomer의 "바꾸면 안 되는 것"이라 유지
+- 고르지 않음: `.claude/agents|commands|skills/*.md` 편집(글롭 id·경로 이탈·assertProjectFolder 한 단계 제한 설계 선결), Claude hooks 편집, `.gitignore`·비밀 점검, pi 프로젝트 models.json(pi가 읽는지 미확인), 사이드바 이름 잘림, 4.x→5.x 이름 변환.
+- 테스트 72개, 타입 검사, 빌드 통과, 화면 31장 오류 없음(픽스처에 이슈가 없어 새 UI는 화면 촬영에 안 나옴: TOUR에 문제 있는 프로젝트 픽스처 필요).
+- 남은 과제 변화: 관리형 경로 항목은 "macOS 외 안내"까지 완료(Linux·Windows 경로는 업스트림 확인 후). 신규 low: 저장 때 rename 직전 해시 재확인 없음·임시 파일명이 pid 기반(safety), 점검 이슈 목록 긴 문구 줄바꿈, 점검 파일 크기 상한 없음·심볼릭 링크 따라 읽음.
 
 ### 2026-12-30 18:35 KST (자동)
 
@@ -132,7 +146,7 @@ product 평가자 등이 제안한 새 기능입니다. 테마 1(새 기능) 실
 
 ### 2026-12-28 18:35 KST (자동)
 
-- 테마: 6 키보드·접근성·성능. 평가 5명 평균 ≈3.7 (가독 4.0, 찾기 3.1, 편집 3.8, 안전 3.9, omoc 3.8). 평가자는 스크린샷 0~2장만 열고 코드 위주로 판단. 어드바이저는 5명 보고를 모두 받은 뒤 고르기 직전과 커밋 직전, 두 번 자문함. 검증 A(시각·동작) 4/4/4/4/4, 검증 B(코드) 정확성 4·안전 5·회귀 4·접근성 4·테스트 3. 둘 다 "나아짐", high 회귀 없음. A 지적(안내 줄이 textarea 아래라 첫 화면에 안 보임)은 편집기 위로 옮겨 수정, B 지적(Shift+←→ 탭 이동, 마우스 클릭 뒤 Esc 상태 유지)은 수정. 검증 후 평균 ≈4.0. 남음: 탭·편집기 DOM 테스트 없음(TOUR eval로만 확인).
+- 테마: 6 키보드·접근성·성능. 평가 5명 평균 ≈3.7 (가독 4.0, 찾기 3.1, 편집 3.8, 안전 3.9, omoc 3.8). 평가자는 스크린샷 0~2장만 열고 코드 위주로 판단. 어드바이저는 5명 보고를 모두 받은 뒤 고르기 직전과 커밋 직전, 두 번 자문함. 검증 A(시각·동작) 4/4/4/4/4, 검증 B(코드) 정확성 4·안전 5·회귀 4·접근성 4·테스트 3. 둘 다 "나아짐", high 회귀 없음. A 지적(안내 줄이 textarea 아래라 첫 화면에 안 보임)은 편집기 위로 옮겨 수정, B 지적(Shift+←→ 탭 이동, 마우스 클릭 뒤 Esc 상태 유지)은 수정. 검증 후 평균 ≈3.9. 남음: 탭·편집기 DOM 테스트 없음(TOUR eval로만 확인).
 - 고른 문제 합표(요약): 탭 ←→·tabpanel — 5명 전원(product high) / 단축키 표기·힌트(`title="⌘K"` 고정은 Linux·Windows에서 틀림) — 5명 / 원본 편집기 Tab 함정 — safety high·newcomer med·product.
 - 고친 것:
   1. 탭 줄 roving tabindex(←/→/Home/End, 순환), aria-controls·tabpanel·aria-labelledby, 전체 설정 검색 input aria-label. 순수 함수 `nextTabIndex` 테스트
@@ -144,7 +158,7 @@ product 평가자 등이 제안한 새 기능입니다. 테마 1(새 기능) 실
 
 ### 2026-12-28 02:39 KST (자동)
 
-- 테마: 5 범위 확장. 평가 5명 평균 ≈3.8 (가독 4.0, 찾기 3.0, 편집 4.0, 안전 ≈3.9, omoc ≈3.8). 평가자는 스크린샷 0~6장만 열었고 safety는 코드만 읽음. 검증 A(시각) 4/4/4/5/4, 검증 B(코드) 정확성 4·안전 4·회귀 4·접근성 2·테스트 3. 둘 다 "나아짐", high 회귀 없음. 검증 후 평균 ≈4.0.
+- 테마: 5 범위 확장. 평가 5명 평균 ≈3.8 (가독 4.0, 찾기 3.0, 편집 4.0, 안전 ≈3.9, omoc ≈3.8). 평가자는 스크린샷 0~6장만 열었고 safety는 코드만 읽음. 검증 A(시각) 4/4/4/5/4, 검증 B(코드) 정확성 4·안전 4·회귀 4·접근성 2·테스트 3. 둘 다 "나아짐", high 회귀 없음. 검증 후 평균 ≈3.9.
 - 고른 문제 합표(요약): 다른 범위 값 칩 — product·newcomer·omoc-power high, visual-design med(관련 항목 high) / 4.x→5.x 이름 변환 — omoc-power·safety high / 관리형 경로 macOS 고정 — safety high, omoc med.
 - 고친 것:
   1. Claude Code·pi 설정 화면 최상위 항목 옆에 "사용자: opus" 같은 읽기 전용 칩(같은 스키마의 다른 범위 파일에 같은 키가 있을 때). 우선순위 단정 없음, 비밀 키·객체·목록은 요약만, 쓰기 경로 무변경. `lib/scopes.ts`+테스트, README·SPEC F18 — 해결 (product·newcomer·omoc-power·visual-design). 검증 B 지적(저장마다 칩 깜빡임·재읽기, 접근성)은 효과 의존성을 id 목록으로 좁히고 aria-label을 추가해 수정
@@ -156,7 +170,7 @@ product 평가자 등이 제안한 새 기능입니다. 테마 1(새 기능) 실
 
 ### 2026-12-27 18:40 KST (자동)
 
-- 테마: 4 사용성·시각 다듬기. 평가 5명 평균 ≈3.8 (가독 4.0, 찾기 3.0, 편집 4.0, 안전·신뢰 3.9, omoc 3.9). 평가자는 스크린샷 3~6장만 열고 대체로 코드 위주로 판단. 검증 A(시각) 4/4/4/4/4, 검증 B(코드) 정확성 4·안전 5·회귀 4·접근성 3·테스트 4. 둘 다 "나아짐", 회귀 없음(low 2건은 바로 수정). 검증 후 평균 ≈4.0.
+- 테마: 4 사용성·시각 다듬기. 평가 5명 평균 ≈3.8 (가독 4.0, 찾기 3.0, 편집 4.0, 안전·신뢰 3.9, omoc 3.9). 평가자는 스크린샷 3~6장만 열고 대체로 코드 위주로 판단. 검증 A(시각) 4/4/4/4/4, 검증 B(코드) 정확성 4·안전 5·회귀 4·접근성 3·테스트 4. 둘 다 "나아짐", 회귀 없음(low 2건은 바로 수정). 검증 후 평균 ≈3.9.
 - 고친 것:
   1. 모델 열 최소 폭(`th.col-model` 15.5rem): 다크 화면 20에서 `claude-opus-4-`로 잘리던 ID가 전부 보임 — 해결 (omoc·product·visual-design·newcomer)
   2. "기본값으로"/"전체 기본값" 툴팁·확인창에 범위(키 하나/행 하나/그룹 전체)와 플랫폼별 Ctrl+Z/⌘Z(`undoKey`, 저장 바 툴팁도). 보이는 라벨은 모델 칸 보호를 위해 그대로 — 일부 해결 (safety high, omoc·newcomer·product). 검증 B 지적("저장 전까지" 문구가 부정확, 저장 바 ⌘Z 하드코딩)은 수정

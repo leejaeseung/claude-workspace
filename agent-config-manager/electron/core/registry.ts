@@ -65,6 +65,9 @@ const omocNew = (dir: string) => join(dir, 'oh-my-opencode.json');
 const MANAGED_DIR = '/Library/Application Support/ClaudeCode';
 const p = (env: Env, ...parts: string[]) => (env.project ? [join(env.project, ...parts)] : []);
 
+/** False where the managed-policy location is unknown (anything but macOS), so "no file" must not read as "no policy". */
+export const managedPathKnown = (env: Env) => (env.platform ?? process.platform) === 'darwin';
+
 export const TARGETS: TargetDef[] = [
   // Claude Code
   {
@@ -158,8 +161,9 @@ export const TARGETS: TargetDef[] = [
     kind: 'json',
     schema: 'claude-settings',
     readonly: true,
-    note: '조직 관리자가 배포한 정책입니다. 다른 모든 설정보다 우선하며 이 앱에서는 바꿀 수 없습니다.',
-    candidates: () => [join(MANAGED_DIR, 'managed-settings.json')],
+    note: '조직 관리자가 배포한 정책입니다. 일반적으로 다른 설정보다 우선하며(업스트림 문서 기준) 이 앱에서는 바꿀 수 없습니다.',
+    // Only the macOS location is known; on other systems nothing is listed rather than claiming "no policy".
+    candidates: (e) => ((e.platform ?? process.platform) === 'darwin' ? [join(MANAGED_DIR, 'managed-settings.json')] : []),
   },
 
   // pi
@@ -203,7 +207,7 @@ export const TARGETS: TargetDef[] = [
     kind: 'json',
     schema: 'pi-settings',
     readonly: false,
-    note: '프로젝트를 신뢰한 뒤에 적용됩니다. 저장한 뒤 /reload 하세요.',
+    note: '프로젝트를 신뢰한 뒤에 적용되는 것으로 알려져 있습니다(업스트림 문서 기준). 저장한 뒤 /reload 하세요.',
     candidates: (e) => p(e, '.pi', 'settings.json'),
   },
   {
@@ -283,7 +287,7 @@ function legacyTargets(env: Env, exists: (p: string) => boolean): Target[] {
       kind: 'jsonc' as const,
       schema: null,
       readonly: true,
-      note: '초기 5.x의 설정 파일입니다. oh-my-openagent가 한 번 omo.jsonc로 옮긴 뒤로는 읽지 않으니, 여기를 고쳐도 적용되지 않습니다. 사용자 설정(omo.jsonc)을 편집하세요.',
+      note: '초기 5.x의 설정 파일입니다. oh-my-openagent가 한 번 omo.jsonc로 옮긴 뒤로는 읽지 않는 것으로 알려져 있어(업스트림 기준, 이 앱은 확인하지 않음) 여기를 고쳐도 적용되지 않을 수 있습니다. 사용자 설정(omo.jsonc)을 편집하세요.',
       path,
       exists: true,
     }));

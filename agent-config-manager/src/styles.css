@@ -919,3 +919,23 @@ button.primary:focus-visible {
 .banner { padding: 5px 12px; }
 .backups { padding: 6px 12px; max-height: 170px; }
 .migrate-banner { padding-top: 6px; padding-bottom: 6px; }
+
+.issues {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+.issue {
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  cursor: pointer;
+  line-height: 1.35;
+}
+.issue:hover {
+  text-decoration: underline;
+}
+.managed-unknown { padding: 2px 12px 4px; line-height: 1.35; }
+.issue:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

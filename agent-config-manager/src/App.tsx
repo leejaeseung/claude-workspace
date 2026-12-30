@@ -103,6 +103,15 @@ export default function App() {
           {list?.projectStatus ? (
             <div className={`small ${projectStatusLine(list.projectStatus).bad ? 'warn-text' : 'muted'}`}>{projectStatusLine(list.projectStatus).text}</div>
           ) : null}
+          {list?.projectIssues?.length ? (
+            <div className="issues">
+              {list.projectIssues.map((i) => (
+                <button key={`${i.id}:${i.kind}`} type="button" className="issue warn-text small" title={i.text} onClick={() => (target?.id === i.id || confirmLeave()) && select(i.id)}>
+                  <span aria-hidden="true">⚠ </span>{i.text}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         {TOOLS.map((tool) => {
@@ -114,6 +123,7 @@ export default function App() {
                 {tool.name}
                 <div className="side-sub">{!anyExists ? '설정 파일 없음' : tool.sub}</div>
               </div>
+              {tool.id === 'claude' && list && !list.managedPathKnown ? <div className="muted small managed-unknown">관리형(조직 정책) 설정: 이 OS의 경로는 확인하지 못했습니다. 정책이 있어도 여기에는 보이지 않습니다.</div> : null}
               {(['user', 'project', 'managed', 'legacy'] as const).map((scope) => {
                 const ts = items.filter((t) => t.scope === scope && (scope === 'user' || scope === 'project' || t.exists));
                 if (!ts.length) return null;
@@ -123,7 +133,7 @@ export default function App() {
                     {ts.map((t) => (
                       <button key={t.id} type="button" className={`nav ${target?.id === t.id ? 'on' : ''} ${t.exists ? '' : 'missing'}`} onClick={() => (target?.id === t.id || confirmLeave()) && select(t.id)} title={t.path}>
                         <span title={t.label}>{t.label}</span>
-                        {t.readonly ? <span className="nav-badge" title="읽기 전용 파일입니다">읽기 전용</span> : !t.exists ? <span className="nav-badge muted">없음</span> : null}
+                        {t.readonly ? <span className="nav-badge" title="읽기 전용 파일입니다">읽기 전용</span> : !t.exists ? <span className="nav-badge muted">없음</span> : list?.projectIssues?.some((i) => i.id === t.id && i.kind === 'syntax') ? <span className="nav-badge warn-text">문법 오류</span> : null}
                       </button>
                     ))}
                   </div>

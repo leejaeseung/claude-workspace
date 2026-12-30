@@ -52,7 +52,7 @@ AI 코딩 에이전트(oh-my-opencode, oh-my-openagent, Claude Code, pi)의 설�
 | | 사용자 | `~/.claude.json` | **읽기 전용**: Claude Code가 계속 다시 쓰는 파일입니다. MCP 서버 목록만 보여 줍니다 |
 | | 프로젝트 | `.claude/settings.json`, `.claude/settings.local.json` | 편집 |
 | | 프로젝트 | `.mcp.json`, `CLAUDE.md`, `CLAUDE.local.md` | 편집 |
-| | 관리형 | `/Library/Application Support/ClaudeCode/managed-settings.json` | 읽기 전용 |
+| | 관리형 | `/Library/Application Support/ClaudeCode/managed-settings.json` | 읽기 전용. macOS 경로만 알려져 있어 다른 OS에서는 "경로를 확인하지 못했습니다"만 표시 |
 | pi | 사용자 | `~/.pi/agent/settings.json`, `~/.pi/agent/models.json` | 편집 (스키마: pi.dev) |
 | | 사용자 | `~/.pi/agent/AGENTS.md` | 문서 편집 |
 | | 사용자 | `~/.pi/agent/auth.json` | **다루지 않음**: 형식이 공개되지 않았고 인증 정보가 들어 있습니다 |

@@ -23,9 +23,18 @@ export interface ProjectStatus {
   folders: string[];
 }
 
+export interface ProjectIssue {
+  id: string;
+  kind: 'syntax' | 'duplicate';
+  text: string;
+}
+
 export interface TargetList {
   project: string | null;
   projectStatus: ProjectStatus | null;
+  projectIssues: ProjectIssue[];
+  /** False when this OS's managed-policy path is not known to the app. */
+  managedPathKnown: boolean;
   recentProjects: string[];
   targets: Target[];
   home: string;

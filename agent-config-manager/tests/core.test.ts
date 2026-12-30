@@ -78,7 +78,7 @@ test('registry: ~/.omo/config.jsonc is shown read-only as legacy', async () => {
     const legacy = resolveTargets({ home, project: null }).filter((t) => t.scope === 'legacy');
     assert.equal(legacy.length, 1);
     assert.equal(legacy[0].readonly, true);
-    assert.match(legacy[0].note!, /읽지 않으니/);
+    assert.match(legacy[0].note!, /읽지 않는 것으로 알려져/);
   });
 });
 
@@ -394,4 +394,25 @@ test('backups: the first backed-up content is pinned and survives the 30-backup 
     assert.equal(await readFile(t.path, 'utf8'), '{"n":0}');
     assert.equal((await listBackups(t, backups)).filter((n) => n.startsWith('original~')).length, 1);
   });
+});
+
+test('project check: syntax errors and duplicate CLAUDE.md are reported; managed path only on macOS', async () => {
+  const { mkdtemp, mkdir: mk, writeFile: wf } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join: j } = await import('node:path');
+  const { projectIssues } = await import('../electron/core/fileops.ts');
+  const { resolveTargets } = await import('../electron/core/registry.ts');
+  const base = await mkdtemp(j(tmpdir(), 'acm-chk-'));
+  const root = j(base, 'proj');
+  await mk(j(root, '.claude'), { recursive: true });
+  await wf(j(root, '.claude', 'settings.json'), '{ "model": ');
+  await wf(j(root, '.mcp.json'), '{}');
+  await wf(j(root, 'CLAUDE.md'), 'a');
+  await wf(j(root, '.claude', 'CLAUDE.md'), 'b');
+  const env = { home: j(base, 'home'), project: root, platform: 'linux' as const };
+  const issues = await projectIssues(resolveTargets(env), root);
+  assert.deepEqual(issues.map((i) => [i.id, i.kind]).sort(), [['claude.project.memory', 'duplicate'], ['claude.project.settings', 'syntax']]);
+  assert.ok(!JSON.stringify(issues).includes('"model"'));
+  assert.equal(resolveTargets(env).some((t) => t.scope === 'managed'), false);
+  assert.equal(resolveTargets({ ...env, platform: 'darwin' }).some((t) => t.scope === 'managed'), true);
 });

@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron';
 
 import { closeAction } from './core/closeguard.ts';
-import { koreanFsError, listBackups, projectStatus, readBackup, readTarget, restoreBackup, WriteError, writeTarget } from './core/fileops.ts';
-import { findTarget, resolveTargets, type Env } from './core/registry.ts';
+import { koreanFsError, listBackups, projectIssues, projectStatus, readBackup, readTarget, restoreBackup, WriteError, writeTarget } from './core/fileops.ts';
+import { findTarget, managedPathKnown, resolveTargets, type Env } from './core/registry.ts';
 
 const backupRoot = () => join(app.getPath('userData'), 'backups');
 const stateFile = () => join(app.getPath('userData'), 'state.json');
@@ -108,7 +108,18 @@ function registerIpc() {
   });
 
   ipcMain.handle('targets:list', () =>
-    guarded(async () => ({ project, projectStatus: project ? await projectStatus(project) : null, recentProjects: state.recentProjects, targets: resolveTargets(env()), home: homedir() })),
+    guarded(async () => {
+      const targets = resolveTargets(env());
+      return {
+        project,
+        projectStatus: project ? await projectStatus(project) : null,
+        managedPathKnown: managedPathKnown(env()),
+        projectIssues: project ? await projectIssues(targets, project) : [],
+        recentProjects: state.recentProjects,
+        targets,
+        home: homedir(),
+      };
+    }),
   );
 
   ipcMain.handle('target:read', (_e, id: unknown) =>
