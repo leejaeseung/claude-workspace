@@ -29,6 +29,11 @@ export function hotkeyAction(s: HotkeyState): HotkeyAction {
   return 'none';
 }
 
+// True while any dialog is shown: every dialog TargetView renders must be listed here, or global shortcuts act behind it.
+export function anyModalOpen(s: { reviewing: boolean; adding: boolean; migrating: boolean; comparing: boolean; conflictCmp: boolean }): boolean {
+  return s.reviewing || s.adding || s.migrating || s.comparing || s.conflictCmp;
+}
+
 type Platform = string;
 const platformName = (): Platform => (typeof navigator === 'undefined' ? '' : navigator.platform);
 

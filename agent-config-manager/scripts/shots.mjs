@@ -120,6 +120,11 @@ const TOUR = [
   ['eval', `document.activeElement.tagName === 'TEXTAREA' ? 'TRAPPED' : 'LEFT EDITOR: ' + document.activeElement.tagName`],
   ['shot', '26-raw-editor-hint'],
   ['key', 'Control+1'],
+  // Sidebar: roving tabindex, arrows move focus only.
+  ['click', 'button.nav >> nth=0'],
+  ['key', 'ArrowDown'],
+  ['eval', `'sidebar tab stops: ' + [...document.querySelectorAll('button.nav')].filter((b) => b.tabIndex === 0).length + ', focus: ' + document.activeElement.getAttribute('title')`],
+  ['shot', '32-sidebar-arrow-focus'],
   // Backups: save once (creates a backup of the existing file), open the panel, then compare.
   ['key', 'Control+s'],
   ['wait', 300],

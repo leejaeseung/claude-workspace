@@ -60,3 +60,10 @@ test('nextTabIndex: arrows wrap, Home/End jump, other keys ignored', () => {
   assert.equal(nextTabIndex('Tab', 0, 3), null);
   assert.equal(nextTabIndex('ArrowRight', 0, 0), null);
 });
+
+test('anyModalOpen: every dialog counts, including the conflict compare', async () => {
+  const { anyModalOpen } = await import('../src/lib/hotkeys.ts');
+  const none = { reviewing: false, adding: false, migrating: false, comparing: false, conflictCmp: false };
+  assert.equal(anyModalOpen(none), false);
+  for (const k of Object.keys(none)) assert.equal(anyModalOpen({ ...none, [k]: true }), true, k);
+});

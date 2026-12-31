@@ -2,6 +2,7 @@ import { projectStatusLine } from './lib/projectcheck';
 import { useCallback, useRef, useEffect, useMemo, useState } from 'react';
 
 import { TargetView } from './components/TargetView';
+import { nextTabIndex } from './lib/hotkeys';
 import { api, type Target, type TargetList, type ToolId } from './lib/api';
 
 const TOOLS: { id: ToolId; name: string; sub: string }[] = [
@@ -74,9 +75,28 @@ export default function App() {
     }
   };
 
+  // Roving tabindex: only one sidebar button is a Tab stop (the open file, else the first listed one).
+  const listedNavs = TOOLS.flatMap((tool) =>
+    (['user', 'project', 'managed', 'legacy'] as const).flatMap((scope) => (list?.targets ?? []).filter((t) => t.tool === tool.id && t.scope === scope && (scope === 'user' || scope === 'project' || t.exists))),
+  );
+  const navStop = listedNavs.find((t) => t.id === target?.id)?.id ?? listedNavs[0]?.id;
+
   return (
     <div className="app">
-      <aside className="sidebar">
+      <aside
+        className="sidebar"
+        onKeyDown={(e) => {
+          // ↑/↓/Home/End move focus between sidebar files (focus only: opening a file still needs Enter/click, so the unsaved-edit guard runs).
+          const navs = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button.nav')];
+          const cur = navs.indexOf(e.target as HTMLButtonElement);
+          if (cur < 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+          const key = e.key === 'ArrowDown' ? 'ArrowRight' : e.key === 'ArrowUp' ? 'ArrowLeft' : e.key;
+          const next = nextTabIndex(key, cur, navs.length);
+          if (next === null || (key !== 'Home' && key !== 'End' && key !== 'ArrowRight' && key !== 'ArrowLeft')) return;
+          e.preventDefault();
+          navs[next]?.focus();
+        }}
+      >
         <div className="drag" />
         <div className="project">
           <div className="side-title">프로젝트</div>
@@ -131,7 +151,7 @@ export default function App() {
                   <div key={scope}>
                     <div className="scope">{SCOPE_LABEL[scope]}</div>
                     {ts.map((t) => (
-                      <button key={t.id} type="button" className={`nav ${target?.id === t.id ? 'on' : ''} ${t.exists ? '' : 'missing'}`} onClick={() => (target?.id === t.id || confirmLeave()) && select(t.id)} title={t.path}>
+                      <button key={t.id} type="button" className={`nav ${target?.id === t.id ? 'on' : ''} ${t.exists ? '' : 'missing'}`} tabIndex={t.id === navStop ? 0 : -1} onClick={() => (target?.id === t.id || confirmLeave()) && select(t.id)} title={t.path}>
                         <span title={t.label}>{t.label}</span>
                         {t.readonly ? <span className="nav-badge" title="읽기 전용 파일입니다">읽기 전용</span> : !t.exists ? <span className="nav-badge muted">없음</span> : list?.projectIssues?.some((i) => i.id === t.id && i.kind === 'syntax') ? <span className="nav-badge warn-text">문법 오류</span> : null}
                       </button>

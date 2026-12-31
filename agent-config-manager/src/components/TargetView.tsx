@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { api, BridgeError, type Target, type ToolId } from '../lib/api';
 import { CURATED } from '../lib/curated';
-import { hotkeyAction, nextTabIndex, shortcutLabel, undoKey } from '../lib/hotkeys';
+import { anyModalOpen, hotkeyAction, nextTabIndex, shortcutLabel, undoKey } from '../lib/hotkeys';
 import { useModal } from '../lib/useModal';
 import { getAt, isSecretKey, lineDiff, parseLoose, renameKey, setAt, type Path } from '../lib/jsonc';
 import { resolve, schemaAt, widgetFor, type Schema } from '../lib/schema';
@@ -67,7 +67,7 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
   const [saving, setSaving] = useState(false);
   // Disk content re-read after a save conflict, shown against my edits; overwriting uses this hash, so a
   // further change on disk still conflicts.
-  const [conflictCmp, setConflictCmp] = useState<{ text: string; hash: string; exists: boolean } | null>(null);
+  const [conflictCmp, setConflictCmp] = useState<{ text: string; mine: string; hash: string; exists: boolean } | null>(null);
   const [query, setQuery] = useState('');
   const [backups, setBackups] = useState<string[] | null>(null);
   const [comparing, setComparing] = useState<{ name: string; text: string } | null>(null);
@@ -225,23 +225,22 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
   // ⌘K: add a setting. ⌘S: open the save review (never writes directly). ⌘Z / ⇧⌘Z: undo / redo form edits.
   const canTabs = !isMarkdown && !!target.schema;
   const tabList: Tab[] = curated ? ['main', 'all', 'raw'] : ['all', 'raw'];
-  const hotRef = useRef({ canTabs, tabList, canAdd, dirty, readonly: target.readonly, saving, modalOpen: reviewing || adding || migrating || comparing !== null });
-  hotRef.current = { canTabs, tabList, canAdd, dirty, readonly: target.readonly, saving, modalOpen: reviewing || adding || migrating || comparing !== null };
+  const modalOpen = anyModalOpen({ reviewing, adding, migrating, comparing: comparing !== null, conflictCmp: conflictCmp !== null });
+  const hotRef = useRef({ canTabs, tabList, canAdd, dirty, readonly: target.readonly, saving, modalOpen });
+  hotRef.current = { canTabs, tabList, canAdd, dirty, readonly: target.readonly, saving, modalOpen };
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement;
+    const run = (e: { code: string; key: string; shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; repeat: boolean }, inTextField: boolean, prevent: () => void) => {
       const action = hotkeyAction({
         key: e.code === 'KeyS' ? 's' : /^Digit[123]$/.test(e.code) ? e.code.slice(5) : e.key, // IME layouts report other characters for the S key
         shift: e.shiftKey,
         mod: e.metaKey || e.ctrlKey,
         repeat: e.repeat,
-        inTextField: el.tagName === 'INPUT' || el.tagName === 'TEXTAREA',
+        inTextField,
         ...hotRef.current,
       });
       const { tabList: tabs } = hotRef.current;
-      if ((e.code === 'KeyS' || e.key.toLowerCase() === 's') && (e.metaKey || e.ctrlKey)) e.preventDefault();
       if (action === 'none') return;
-      e.preventDefault();
+      prevent();
       if (action === 'tab1' || action === 'tab2' || action === 'tab3') {
         const t = tabs[Number(action.slice(3)) - 1];
         if (t) setTab(t);
@@ -249,6 +248,21 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
       else if (action === 'review') (setReviewText(textRef.current), setReviewing(true));
       else if (action === 'undo') undo();
       else redo();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      const mod = e.metaKey || e.ctrlKey;
+      if ((e.code === 'KeyS' || e.key.toLowerCase() === 's') && mod) e.preventDefault();
+      // A form input commits on blur: commit the pending draft first, so the review / tab switch sees it
+      // (otherwise the last typed value is missing from the diff, or silently lost on a tab switch).
+      if (mod && !e.repeat && !e.shiftKey && !hotRef.current.modalOpen && el.tagName === 'INPUT' && (e.code === 'KeyS' || (/^Digit[123]$/.test(e.code) && hotRef.current.canTabs))) {
+        const snap = { code: e.code, key: e.key, shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey, repeat: e.repeat };
+        if (e.code !== 'KeyS') e.preventDefault();
+        (el as HTMLInputElement).blur();
+        setTimeout(() => run(snap, true, () => {}), 0); // after React applied the committed value
+        return;
+      }
+      run(e, el.tagName === 'INPUT' || el.tagName === 'TEXTAREA', () => e.preventDefault());
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -293,7 +307,7 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
   const openConflictCompare = async () => {
     try {
       const r = await api.read(target.id);
-      setConflictCmp({ text: r.text ?? '', hash: r.hash, exists: r.text !== null });
+      setConflictCmp({ text: r.text ?? '', mine: textRef.current, hash: r.hash, exists: r.text !== null });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -305,8 +319,8 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
     if (!conflictCmp) return;
     setSaving(true);
     try {
-      const r = await api.write(target.id, text, conflictCmp.hash);
-      setLoaded({ base: text, hash: r.hash, exists: true });
+      const r = await api.write(target.id, conflictCmp.mine, conflictCmp.hash);
+      setLoaded({ base: conflictCmp.mine, hash: r.hash, exists: true });
       setConflictCmp(null);
       setConflictMsg(null);
       setError(null);
@@ -601,7 +615,7 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
       {conflictCmp ? (
         <DiffDialog
           before={conflictCmp.text}
-          after={text}
+          after={conflictCmp.mine}
           saving={saving}
           title="디스크와 내 편집 비교"
           note={`− 줄은 지금 디스크(${shortPath})에 있는 내용, + 줄은 내 편집입니다. 덮어쓰면 − 줄은 사라집니다.${conflictCmp.exists ? ' 그 전 디스크 내용은 백업으로 남습니다. 백업에는 비밀 값이 들어 있을 수 있습니다.' : ' 디스크에 파일이 없어(삭제됨) 새 파일로 만들어지며 백업은 없습니다.'}`}
