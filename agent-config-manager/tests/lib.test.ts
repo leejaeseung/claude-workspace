@@ -159,3 +159,27 @@ test('fallback helpers handle string, list and object shapes', () => {
   assert.equal(fallbackValue([' ', '']), undefined);
   assert.deepEqual(fallbackValue([' a/b ', 'c/d']), ['a/b', 'c/d']);
 });
+
+test('diagnose: unknown keys are hedged, free-form map entries are not flagged, model typos reuse modelCheck, no values leak', async () => {
+  const { diagnose } = await import('../src/lib/diagnose.ts');
+  const root = {
+    type: 'object',
+    properties: {
+      a: { type: 'string' },
+      agents: { type: 'object', additionalProperties: { type: 'object', properties: { model: { type: 'string' }, temperature: { type: 'number' } } } },
+    },
+  };
+  const value = { a: 'x', zzz: 'sk-secret-1234', agents: { mine: { model: 'anthropic/claude-opus-4-5', bogus: 1 }, oracle: { model: 'anthropic/claude-opus-4-6' }, other: { model: 'anthropic/claude-opus-4-5' } } };
+  const issues = diagnose(value, root, ['anthropic/claude-opus-4-5']);
+  assert.ok(!issues.some((i) => i.kind === 'model'), 'ids that appear in the file are fine');
+  const typo = diagnose({ agents: { x: { model: 'anthropic/claude-opus-4-5' }, y: { model: 'anthropic/claude-opuss-4-5' } } }, root, ['anthropic/claude-opus-4-5', 'anthropic/claude-opuss-4-5']);
+  assert.ok(typo.some((i) => i.kind === 'model' && i.label === 'agents.y.model'));
+  const keys = issues.map((i) => i.label);
+  assert.ok(keys.includes('zzz'));
+  assert.ok(keys.includes('agents.mine.bogus'));
+  assert.ok(!keys.includes('agents.mine'), 'user-defined agent names are allowed by additionalProperties');
+  assert.ok(issues.find((i) => i.label === 'zzz')!.message.includes('허용할 수도'));
+  assert.ok(!JSON.stringify(issues).includes('sk-secret'));
+  assert.deepEqual(diagnose('x', root), []);
+  assert.deepEqual(diagnose({ a: 1 }, null), []);
+});

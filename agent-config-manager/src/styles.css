@@ -939,3 +939,10 @@ button.primary:focus-visible {
 }
 .managed-unknown { padding: 2px 12px 4px; line-height: 1.35; }
 .issue:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.diag-chip { white-space: nowrap; color: var(--warn); font-weight: 600; }
+.diag-list { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; max-height: 180px; overflow: auto; font-size: 12px; }
+.diag-list ul { margin: 6px 0 0; padding-left: 18px; }
+.diag-list li { margin: 2px 0; }
+.tabs .diag-chip.push { margin-left: auto; }
+.tabs .diag-chip { margin-left: 8px; }

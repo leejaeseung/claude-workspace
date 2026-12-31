@@ -230,7 +230,7 @@ export const TARGETS: TargetDef[] = [
     kind: 'jsonc',
     schema: 'omoc',
     readonly: false,
-    note: 'OpenCode 플러그인 oh-my-opencode(4.x)가 읽는 설정입니다. 저장한 뒤 OpenCode를 다시 시작하면 적용됩니다. 폼으로 고친 값 밖의 주석은 보존됩니다.',
+    note: 'OpenCode 플러그인 oh-my-opencode(4.x)가 읽는 설정입니다. 저장한 뒤 OpenCode를 다시 시작하면 적용됩니다(업스트림 기준). 폼으로 고친 값 밖의 주석은 보존됩니다.',
     candidates: (e) => opencodeRoots(e).flatMap(omocCandidates),
     createAt: (e) => omocNew(e.opencodeConfigDir || opencodeDir(e)),
   },

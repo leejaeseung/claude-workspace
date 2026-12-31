@@ -315,7 +315,7 @@ test('conflict recovery: re-reading the disk hash lets my edits overwrite, with 
   });
 });
 
-test('write: a failed write leaves no new backup and does not rotate old ones out', async () => {
+test('write: a failed write leaves no new backup and does not rotate old ones out', { skip: process.getuid?.() === 0 }, async () => {
   await sandbox(async (home, backups) => {
     const dir = join(home, '.claude');
     await mkdir(dir, { recursive: true });
@@ -324,9 +324,13 @@ test('write: a failed write leaves no new backup and does not rotate old ones ou
     const t = findTarget({ home, project: null }, 'claude.user.settings')!;
     await writeFile(path, '{"a":1}');
     const before = await listBackups(t, backups);
-    // A directory squatting on the temp file name makes the write fail after the backup step.
-    await mkdir(join(dir, `.settings.json.${process.pid}.tmp`));
-    await assert.rejects(writeTarget(t, '{"a":2}', hashOf('{"a":1}'), backups));
+    // A folder without write permission makes the temp-file write fail after the backup step.
+    await chmod(dir, 0o555);
+    try {
+      await assert.rejects(writeTarget(t, '{"a":2}', hashOf('{"a":1}'), backups));
+    } finally {
+      await chmod(dir, 0o755);
+    }
     assert.equal(await readFile(path, 'utf8'), '{"a":1}');
     assert.deepEqual(await listBackups(t, backups), before);
   });
@@ -415,4 +419,20 @@ test('project check: syntax errors and duplicate CLAUDE.md are reported; managed
   assert.ok(!JSON.stringify(issues).includes('"model"'));
   assert.equal(resolveTargets(env).some((t) => t.scope === 'managed'), false);
   assert.equal(resolveTargets({ ...env, platform: 'darwin' }).some((t) => t.scope === 'managed'), true);
+});
+
+test('write: changedSince detects a change between the hash check and the rename', async () => {
+  const { changedSince } = await import('../electron/core/fileops.ts');
+  await sandbox(async (home) => {
+    const p = join(home, 'f.json');
+    assert.equal(await changedSince(p, null), false);
+    await writeFile(p, '{"a":1}');
+    const h = hashOf('{"a":1}');
+    assert.equal(await changedSince(p, h), false);
+    await writeFile(p, '{"a":2}');
+    assert.equal(await changedSince(p, h), true);
+    assert.equal(await changedSince(p, null), true);
+    await rm(p);
+    assert.equal(await changedSince(p, h), true);
+  });
 });

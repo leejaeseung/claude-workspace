@@ -125,6 +125,9 @@ const TOUR = [
   ['key', 'ArrowDown'],
   ['eval', `'sidebar tab stops: ' + [...document.querySelectorAll('button.nav')].filter((b) => b.tabIndex === 0).length + ', focus: ' + document.activeElement.getAttribute('title')`],
   ['shot', '32-sidebar-arrow-focus'],
+  ['nav', 'oh-my-opencode.json'],
+  ['click', "button:has-text('점검')"],
+  ['shot', '33-diagnose-list'],
   // Backups: save once (creates a backup of the existing file), open the panel, then compare.
   ['key', 'Control+s'],
   ['wait', 300],

@@ -8,6 +8,7 @@ import { useModal } from '../lib/useModal';
 import { getAt, isSecretKey, lineDiff, parseLoose, renameKey, setAt, type Path } from '../lib/jsonc';
 import { resolve, schemaAt, widgetFor, type Schema } from '../lib/schema';
 import { loadSchema } from '../lib/schemas';
+import { diagnose } from '../lib/diagnose';
 import { AddSettingDialog } from './AddSettingDialog';
 import { SCOPE_SCHEMAS, scopeFile, scopeName, type ScopeFile } from '../lib/scopes';
 import { Field, initialFor, type FieldCtx } from './Field';
@@ -191,6 +192,8 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
   );
 
   const models = useMemo(() => modelsIn(parsed.value), [parsed.value]);
+  const [diagOpen, setDiagOpen] = useState(false);
+  const issues = useMemo(() => (schema && !parsed.error ? diagnose(parsed.value, schema, models) : []), [schema, parsed.value, parsed.error, models]);
 
   // Other-scope files of the same schema, read once (read-only) for the "also set in" chips.
   // Keyed by id list so a save (which hands us a new `targets` array) does not blank and re-read them.
@@ -529,12 +532,33 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
             ))}
           </div>
           {tab === 'all' ? <input className="input search" aria-label="키 이름·설명 검색" placeholder="키 이름·설명 검색" value={query} onChange={(e) => setQuery(e.target.value)} /> : null}
+          {issues.length ? (
+            <button type="button" className={`link diag-chip ${tab === 'all' ? '' : 'push'}`} aria-expanded={diagOpen} onClick={() => setDiagOpen((o) => !o)} title="스키마에 없는 키와 모델 오타 의심을 모아 보여 줍니다(읽기 전용, 저장은 막지 않음)">
+              ⚠ 점검 {issues.length}건
+            </button>
+          ) : null}
           {canAdd ? (
-            <button type="button" className={`primary add-btn ${tab === 'all' ? '' : 'push'}`} onClick={() => setAdding(true)} title={shortcutLabel('K')} aria-keyshortcuts="Control+K Meta+K">
+            <button type="button" className={`primary add-btn ${tab === 'all' || issues.length ? '' : 'push'}`} onClick={() => setAdding(true)} title={shortcutLabel('K')} aria-keyshortcuts="Control+K Meta+K">
               + 설정 추가
             </button>
           ) : null}
         </nav>
+      ) : null}
+
+      {diagOpen && issues.length ? (
+        <div className="diag-list" role="region" aria-label="설정 점검 결과">
+          <div className="muted">참고용입니다. 아무것도 자동으로 고치거나 지우지 않으며, 업스트림이 허용하는 키일 수도 있습니다.{issues.length >= 100 ? ' (처음 100건만 표시)' : ''}</div>
+          <ul>
+            {issues.map((i) => (
+              <li key={`${i.kind}:${i.label}`}>
+                <code>{i.label}</code> <span className="muted">{i.message}</span>{' '}
+                <button type="button" className="link" aria-label={`${i.label} 이동`} onClick={() => pickSetting(i.path as Path, true)}>
+                  이동
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
 
       <div className="target-body" id={`${tabsId}-panel`} role={!isMarkdown && target.schema ? 'tabpanel' : undefined} aria-labelledby={!isMarkdown && target.schema ? `${tabsId}-${tab}` : undefined}>
