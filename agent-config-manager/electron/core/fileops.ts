@@ -88,11 +88,13 @@ export function koreanFsError(e: unknown): string {
 /** Returns a Korean message for the first JSONC syntax error, or null. */
 export function syntaxError(text: string, kind: Target['kind']): string | null {
   if (kind === 'markdown') return null;
+  // A leading BOM is legal in files (editors on Windows add it) but jsonc-parser reads it as an invalid symbol.
+  const body = text.startsWith('\uFEFF') ? text.slice(1) : text;
   const errors: ParseError[] = [];
-  parse(text, errors, { allowTrailingComma: kind === 'jsonc', disallowComments: kind === 'json' });
+  parse(body, errors, { allowTrailingComma: kind === 'jsonc', disallowComments: kind === 'json' });
   if (!errors.length) return null;
   const e = errors[0];
-  const line = text.slice(0, e.offset).split('\n').length;
+  const line = body.slice(0, e.offset).split('\n').length;
   return `${line}번째 줄 문법 오류 (${printParseErrorCode(e.error)})`;
 }
 
@@ -116,9 +118,9 @@ export async function changedSince(path: string, hash: string | null): Promise<b
  * agent itself, changed it after we loaded it). Backs up the old content first and replaces the file
  * atomically.
  */
-export async function writeTarget(t: Target, text: string, expectedHash: string, backupRoot: string, projectRoot?: string | null): Promise<WriteResult> {
+export async function writeTarget(t: Target, text: string, expectedHash: string, backupRoot: string, projectRoot?: string | null, opts: { allowSyntax?: boolean } = {}): Promise<WriteResult> {
   if (t.readonly) throw new WriteError('읽기 전용 파일입니다.', 'readonly');
-  const err = syntaxError(text, t.kind);
+  const err = opts.allowSyntax ? null : syntaxError(text, t.kind);
   if (err) throw new WriteError(`저장하지 않았습니다: ${err}`, 'syntax');
 
   const current = await readTarget(t);
@@ -290,10 +292,11 @@ export async function readBackup(t: Target, name: string, backupRoot: string): P
 }
 
 /** Restores a backup (by file name from listBackups) through the same safe write path. */
-export async function restoreBackup(t: Target, name: string, expectedHash: string, backupRoot: string, projectRoot?: string | null): Promise<WriteResult> {
+export async function restoreBackup(t: Target, name: string, expectedHash: string, backupRoot: string, projectRoot?: string | null, allowSyntax = false): Promise<WriteResult> {
   if (!(await listBackups(t, backupRoot)).includes(name) || name !== basename(name)) {
     throw new WriteError('없는 백업입니다.', 'missing');
   }
   const text = decodeUtf8(await readFile(join(backupDir(t, backupRoot), name)));
-  return writeTarget(t, text, expectedHash, backupRoot, projectRoot);
+  // allowSyntax only skips the syntax check: conflict, encoding, read-only checks and the pre-restore backup stay.
+  return writeTarget(t, text, expectedHash, backupRoot, projectRoot, { allowSyntax });
 }

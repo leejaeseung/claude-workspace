@@ -24,6 +24,12 @@ interface Loaded {
 }
 
 /** Every model id in the file (model, models[], fallback_models[]), for suggestions. */
+/** A form edit can throw when the file's top level is not an object (e.g. an array); point to the raw tab. */
+function notObjectHint(e: unknown): string {
+  const why = e instanceof Error ? e.message : String(e);
+  return `이 파일은 폼으로 고칠 수 없는 모양입니다(최상위가 객체가 아닐 수 있음). 원본 탭에서 고쳐 주세요. (${why})`;
+}
+
 function modelsIn(value: unknown): string[] {
   const out = new Set<string>();
   const walk = (v: unknown, key: string) => {
@@ -165,16 +171,24 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
 
   const onSet = useCallback(
     (path: Path, value: unknown) => {
-      commit((t) => setAt(t, path, value));
-      setNotice(null);
+      try {
+        commit((t) => setAt(t, path, value));
+        setNotice(null);
+      } catch (e) {
+        setError(notObjectHint(e));
+      }
     },
     [commit],
   );
 
   const onBatch = useCallback(
     (edits: [Path, unknown][]) => {
-      commit((t) => edits.reduce((acc, [p, v]) => setAt(acc, p, v), t));
-      setNotice(null);
+      try {
+        commit((t) => edits.reduce((acc, [p, v]) => setAt(acc, p, v), t));
+        setNotice(null);
+      } catch (e) {
+        setError(notObjectHint(e));
+      }
     },
     [commit],
   );
@@ -357,16 +371,23 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
     }
   };
 
-  const restore = async (name: string, confirmed = false) => {
+  const restore = async (name: string, confirmed = false, allowSyntax = false) => {
     if (!loaded || dirty || (!confirmed && !confirm(`${backupLabel(name)} 백업으로 되돌릴까요?\n\n대상: ${target.path}\n지금 내용은 새 백업으로 남습니다.`))) return;
     setComparing(null);
     try {
-      await api.restore(target.id, name, loaded.hash);
+      await api.restore(target.id, name, loaded.hash, allowSyntax);
       await reload();
       setBackups(null);
       setNotice('백업으로 되돌렸습니다.');
       onSaved();
     } catch (e) {
+      // A backup with a syntax error is refused by default; the user can still restore it after an explicit second confirmation.
+      if (!allowSyntax && e instanceof BridgeError && e.code === 'syntax') {
+        if (confirm(`이 백업에는 ${e.message.replace('저장하지 않았습니다: ', '')}가 있습니다.\n\n그래도 되돌리면 파일이 문법 오류 상태가 되어 폼 화면에서는 편집할 수 없고(원본 탭에서 고칠 수 있음), 이 파일을 읽는 도구가 실패할 수 있습니다. 지금 내용은 새 백업으로 남습니다.\n\n그래도 되돌릴까요?`)) {
+          await restore(name, true, true);
+          return;
+        }
+      }
       setError(e instanceof Error ? e.message : String(e));
     }
   };

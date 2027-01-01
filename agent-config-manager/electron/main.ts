@@ -145,10 +145,10 @@ function registerIpc() {
     }),
   );
 
-  ipcMain.handle('target:restore', (_e, id: unknown, name: unknown, expectedHash: unknown) =>
+  ipcMain.handle('target:restore', (_e, id: unknown, name: unknown, expectedHash: unknown, allowSyntax: unknown) =>
     guarded(async () => {
       if (typeof name !== 'string' || typeof expectedHash !== 'string') throw new Error('잘못된 요청입니다');
-      return restoreBackup(target(id), name, expectedHash, backupRoot(), project);
+      return restoreBackup(target(id), name, expectedHash, backupRoot(), project, allowSyntax === true);
     }),
   );
 

@@ -7,7 +7,7 @@ export type Path = (string | number)[];
 export function parseLoose(text: string): { value: unknown; error: boolean } {
   if (!text.trim()) return { value: {}, error: false };
   const errors: ParseError[] = [];
-  const value = parse(text, errors, { allowTrailingComma: true });
+  const value = parse(text.startsWith('\uFEFF') ? text.slice(1) : text, errors, { allowTrailingComma: true });
   return { value: value ?? {}, error: errors.length > 0 };
 }
 
@@ -82,13 +82,16 @@ export function isSecretKey(key: string | number | undefined, path: Path = []): 
  */
 export function renameKey(text: string, objPath: Path, from: string, to: string): string {
   if (from === to) return text;
-  const tree = parseTree(text);
+  // Parse without a leading BOM and shift offsets back so the BOM stays in the output.
+  const shift = text.startsWith('\uFEFF') ? 1 : 0;
+  const tree = parseTree(text.slice(shift));
   const prop = tree ? findNodeAtLocation(tree, [...objPath, from])?.parent : undefined;
   const keyNode = prop?.type === 'property' ? prop.children?.[0] : undefined;
   if (!keyNode) throw new Error(`${[...objPath, from].join('.')} 키를 찾을 수 없습니다`);
   const parent = findNodeAtLocation(tree!, objPath);
   if (parent?.children?.some((c) => c.children?.[0]?.value === to)) throw new Error(`이미 "${to}" 키가 있습니다`);
-  return text.slice(0, keyNode.offset) + JSON.stringify(to) + text.slice(keyNode.offset + keyNode.length);
+  const start = keyNode.offset + shift;
+  return text.slice(0, start) + JSON.stringify(to) + text.slice(start + keyNode.length);
 }
 
 /** First name not already used in `taken`: name-copy, name-copy-2, ... */

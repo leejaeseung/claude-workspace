@@ -436,3 +436,49 @@ test('write: changedSince detects a change between the hash check and the rename
     assert.equal(await changedSince(p, h), true);
   });
 });
+
+const mkJson = (path: string, kind: 'json' | 'jsonc') => ({ id: 'claude.user.settings', tool: 'claude', scope: 'user', label: 'x', kind, schema: null, readonly: false, path, exists: true }) as never as Parameters<typeof readTarget>[0];
+
+test('BOM files pass the syntax check, keep their BOM through setAt, and can be saved', async () => {
+  const { setAt, parseLoose, renameKey } = await import('../src/lib/jsonc.ts');
+  const bom = '﻿{\n  "a": 1\n}\n';
+  assert.equal(syntaxError(bom, 'json'), null);
+  assert.ok(syntaxError('﻿{"a":', 'json'));
+  assert.equal(parseLoose(bom).error, false);
+  const edited = setAt(bom, ['b'], 2);
+  assert.ok(edited.startsWith('﻿{'));
+  assert.equal(syntaxError(edited, 'json'), null);
+  assert.equal(renameKey(bom, [], 'a', 'z'), '\uFEFF{\n  "z": 1\n}\n');
+  await sandbox(async (home, backups) => {
+    const t = mkJson(join(home, 'bom.json'), 'json');
+    await writeFile(t.path, bom);
+    const r = await readTarget(t);
+    await writeTarget(t, edited, r.hash, backups);
+    const bytes = await readFile(t.path);
+    assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
+    assert.match(bytes.toString('utf8'), /"b": 2/);
+  });
+});
+
+test('restoring a backup with a syntax error needs allowSyntax; normal saves still reject it', async () => {
+  await sandbox(async (home, backups) => {
+    const t = mkJson(join(home, 'x.jsonc'), 'jsonc');
+    await writeFile(t.path, '{"a":1}');
+    const r0 = await readTarget(t);
+    await writeTarget(t, '{"a":2}', r0.hash, backups); // backs up {"a":1}
+    const broken = '{"a":';
+    const names = await listBackups(t, backups);
+    const bad = names.find((n) => !n.startsWith('original~'))!;
+    await writeFile(join(backups, t.tool, t.id, bad), broken);
+    const cur = await readTarget(t);
+    await assert.rejects(restoreBackup(t, bad, cur.hash, backups), (e: WriteError) => e.code === 'syntax');
+    await assert.rejects(writeTarget(t, broken, cur.hash, backups), (e: WriteError) => e.code === 'syntax');
+    const before = (await listBackups(t, backups)).length;
+    await restoreBackup(t, bad, cur.hash, backups, null, true);
+    assert.equal(await readFile(t.path, 'utf8'), broken);
+    assert.ok((await listBackups(t, backups)).length > before); // pre-restore content backed up
+    const stale = await readTarget(t);
+    await assert.rejects(restoreBackup(t, bad, 'wrong-hash', backups, null, true), (e: WriteError) => e.code === 'conflict');
+    assert.equal(stale.text, broken);
+  });
+});
