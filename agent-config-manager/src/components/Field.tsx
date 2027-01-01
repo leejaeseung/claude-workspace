@@ -216,7 +216,7 @@ function Editor({ ctx, w, schema, path, value, set, depth }: EditorProps) {
     case 'number':
       return <NumberInput value={value} set={set} readonly={ro} min={w.min} max={w.max} />;
     case 'string':
-      return <TextInput value={value} set={set} readonly={ro} secret={isSecretKey(keyOf(path), path)} examples={w.examples} />;
+      return <TextInput value={value} set={set} readonly={ro} secret={isSecretKey(keyOf(path), path)} examples={w.examples} multiline={MULTILINE_KEYS.has(String(keyOf(path))) && !w.examples?.length && !isSecretKey(keyOf(path), path)} />;
     case 'enum':
       return <EnumInput w={w} value={value} set={set} readonly={ro} />;
     case 'list': {
@@ -234,8 +234,12 @@ function Editor({ ctx, w, schema, path, value, set, depth }: EditorProps) {
   }
 }
 
+/** Free-text prompt fields: long, often several lines. */
+const MULTILINE_KEYS = new Set(['prompt_append', 'prompt']);
+
 /** Text edits are committed on blur / Enter, so each keystroke does not rewrite the file. */
-function TextInput({ value, set, readonly, secret, examples }: { value: unknown; set: (v: unknown) => void; readonly: boolean; secret: boolean; examples?: string[] }) {
+
+function TextInput({ value, set, readonly, secret, examples, multiline }: { value: unknown; set: (v: unknown) => void; readonly: boolean; secret: boolean; examples?: string[]; multiline?: boolean }) {
   const [draft, setDraft] = useState(typeof value === 'string' ? value : '');
   const [reveal, setReveal] = useState(false);
   useEffect(() => setDraft(typeof value === 'string' ? value : ''), [value]);
@@ -244,6 +248,13 @@ function TextInput({ value, set, readonly, secret, examples }: { value: unknown;
     if (draft === (value ?? '')) return;
     set(draft === '' && value === undefined ? undefined : draft);
   };
+  if (multiline)
+    return (
+      <div>
+        <textarea className="input" rows={Math.min(10, Math.max(3, draft.split('\n').length + 1))} value={draft} placeholder="설정 안 함" readOnly={readonly} spellCheck={false} onChange={(e) => setDraft(e.target.value)} onBlur={commit} />
+        <div className="muted small">{draft.length}자 · 줄바꿈은 Enter, 입력칸을 벗어나면 반영됩니다</div>
+      </div>
+    );
   return (
     <div className="row">
       <input

@@ -19,6 +19,11 @@ interface Props {
 
 // Keys power users edit most after the model; shown first in the detail card.
 const PINNED = ['fallback_models', 'variant', 'prompt_append'];
+/** One-line Korean explanations for the pinned fields (from the schema key names; wording kept non-committal). */
+const PINNED_HINT: Record<string, string> = {
+  variant: '모델 변형 이름입니다(예: 모델이 제공하는 high·max 같은 변형). 어떤 값이 있는지는 모델 제공자 기준입니다.',
+  prompt_append: '기본 프롬프트 뒤에 덧붙일 지침입니다. 여러 줄을 쓸 수 있습니다.',
+};
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -191,7 +196,7 @@ export function AgentTable({ ctx, path, value, kind }: Props) {
                           k === 'fallback_models' && fallbackList(entry[k]) ? (
                             <FallbackEditor key={k} value={entry[k]} listId={listId} known={ctx.models} readonly={ro} onChange={(v) => setField(name, k, v)} />
                           ) : (
-                            <Field key={k} ctx={ctx} schema={props[k]} path={[...path, name, k]} value={entry[k]} label={k} depth={1} />
+                            <Field key={k} ctx={ctx} schema={props[k]} path={[...path, name, k]} value={entry[k]} label={k} hint={PINNED_HINT[k]} depth={1} />
                           ),
                         )}
                         <Field ctx={ctx} schema={entrySchema} path={[...path, name]} value={obj[name]} label={`${name} 전체 설정 (표·위 항목 포함)`} depth={1} />
