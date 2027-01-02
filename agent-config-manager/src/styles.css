@@ -946,3 +946,10 @@ button.primary:focus-visible {
 .diag-list li { margin: 2px 0; }
 .tabs .diag-chip.push { margin-left: auto; }
 .tabs .diag-chip { margin-left: 8px; }
+
+/* Panels (save notice, backups, diagnostics) scroll with the body so they never squeeze the editing area. */
+.target-body > .banner, .target-body > .backups, .target-body > .diag-list { margin-left: 0; margin-right: 0; }
+.target-body > .backups { max-height: 170px; }
+.diag-list { border-left: 3px solid var(--warn-border); background: var(--panel); }
+.diag-list > .muted { font-size: 12px; }
+.listed-off, .model-hint, .model-hint .link { font-size: 12px; }

@@ -207,6 +207,18 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
 
   const models = useMemo(() => modelsIn(parsed.value), [parsed.value]);
   const [diagOpen, setDiagOpen] = useState(false);
+  // Panels (save notice, backups, diagnostics) render at the top of the scroll body; bring them into view when they open.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const panelsOpen = `${notice ? 1 : 0}${backups ? 1 : 0}${diagOpen ? 1 : 0}`;
+  const prevPanels = useRef('000');
+  const prevNotice = useRef<string | null>(null);
+  useEffect(() => {
+    // Scroll only on a rising edge (a panel opened or a new notice appeared), never when one closes.
+    const opened = [0, 1, 2].some((i) => prevPanels.current[i] === '0' && panelsOpen[i] === '1');
+    if (opened || (notice && notice !== prevNotice.current)) bodyRef.current?.scrollTo?.({ top: 0 });
+    prevPanels.current = panelsOpen;
+    prevNotice.current = notice;
+  }, [panelsOpen, notice]);
   const issues = useMemo(() => (schema && !parsed.error ? diagnose(parsed.value, schema, models) : []), [schema, parsed.value, parsed.error, models]);
 
   // Other-scope files of the same schema, read once (read-only) for the "also set in" chips.
@@ -477,46 +489,6 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
           </button>
         </div>
       ) : null}
-      {notice ? (
-        <div className="banner ok">
-          {notice}
-          {!target.readonly && !backups && notice.includes('백업') ? (
-            <>
-              {' '}
-              <button type="button" className="link" onClick={showBackups}>
-                백업 보기
-              </button>
-            </>
-          ) : null}
-        </div>
-      ) : null}
-
-      {backups ? (
-        <div className="backups">
-          <div className="row">
-            <strong>백업 {backups.length}개 (최근 30개 + 처음 보관한 내용)</strong>
-            <button type="button" className="link" onClick={() => api.revealBackups()}>
-              백업 폴더 열기
-            </button>
-            <button type="button" className="link" onClick={() => setBackups(null)}>
-              닫기
-            </button>
-          </div>
-          <div className="muted small">백업에는 API 키 등 비밀 값이 들어 있을 수 있습니다. 백업 폴더는 본인만 읽을 수 있게 만들어집니다.</div>
-          {backups.length === 0 ? <div className="muted">아직 백업이 없습니다. 이미 있는 파일을 덮어쓸 때 이전 내용이 백업되며, 최근 30개와 처음 보관한 내용 1개를 보관합니다.</div> : null}
-          {backups.map((b) => (
-            <div key={b} className="list-row">
-              <code title={b}>{backupLabel(b)}</code>
-              <button type="button" className="link" onClick={() => compare(b)}>
-                현재와 비교
-              </button>
-              <button type="button" className="link" disabled={dirty} title={dirty ? '저장하지 않은 변경을 먼저 저장하거나 되돌리세요' : ''} onClick={() => restore(b)}>
-                이 백업으로 되돌리기
-              </button>
-            </div>
-          ))}
-        </div>
-      ) : null}
 
       {!isMarkdown && target.schema ? (
         <nav className="tabs">
@@ -566,23 +538,61 @@ export function TargetView({ target, targets, home, initialNotice, onSaved, onNa
         </nav>
       ) : null}
 
-      {diagOpen && issues.length ? (
-        <div className="diag-list" role="region" aria-label="설정 점검 결과">
-          <div className="muted">참고용입니다. 아무것도 자동으로 고치거나 지우지 않으며, 업스트림이 허용하는 키일 수도 있습니다.{issues.length >= 100 ? ' (처음 100건만 표시)' : ''}</div>
-          <ul>
-            {issues.map((i) => (
-              <li key={`${i.kind}:${i.label}`}>
-                <code>{i.label}</code> <span className="muted">{i.message}</span>{' '}
-                <button type="button" className="link" aria-label={`${i.label} 이동`} onClick={() => pickSetting(i.path as Path, true)}>
-                  이동
+      <div className="target-body" ref={bodyRef} id={`${tabsId}-panel`} role={!isMarkdown && target.schema ? 'tabpanel' : undefined} aria-labelledby={!isMarkdown && target.schema ? `${tabsId}-${tab}` : undefined}>
+        {diagOpen && issues.length ? (
+          <div className="diag-list" role="region" aria-label="설정 점검 결과">
+            <div className="muted">참고용입니다. 아무것도 자동으로 고치거나 지우지 않으며, 업스트림이 허용하는 키일 수도 있습니다.{issues.length >= 100 ? ' (처음 100건만 표시)' : ''}</div>
+            <ul>
+              {issues.map((i) => (
+                <li key={`${i.kind}:${i.label}`}>
+                  <code>{i.label}</code> <span className="muted">{i.message}</span>{' '}
+                  <button type="button" className="link" aria-label={`${i.label} 이동`} onClick={() => pickSetting(i.path as Path, true)}>
+                    이동
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {notice ? (
+          <div className="banner ok">
+            {notice}
+            {!target.readonly && !backups && notice.includes('백업') ? (
+              <>
+                {' '}
+                <button type="button" className="link" onClick={showBackups}>
+                  백업 보기
                 </button>
-              </li>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+        {backups ? (
+          <div className="backups">
+            <div className="row">
+              <strong>백업 {backups.length}개 (최근 30개 + 처음 보관한 내용)</strong>
+              <button type="button" className="link" onClick={() => api.revealBackups()}>
+                백업 폴더 열기
+              </button>
+              <button type="button" className="link" onClick={() => setBackups(null)}>
+                닫기
+              </button>
+            </div>
+            <div className="muted small">백업에는 API 키 등 비밀 값이 들어 있을 수 있습니다. 백업 폴더는 본인만 읽을 수 있게 만들어집니다.</div>
+            {backups.length === 0 ? <div className="muted">아직 백업이 없습니다. 이미 있는 파일을 덮어쓸 때 이전 내용이 백업되며, 최근 30개와 처음 보관한 내용 1개를 보관합니다.</div> : null}
+            {backups.map((b) => (
+              <div key={b} className="list-row">
+                <code title={b}>{backupLabel(b)}</code>
+                <button type="button" className="link" onClick={() => compare(b)}>
+                  현재와 비교
+                </button>
+                <button type="button" className="link" disabled={dirty} title={dirty ? '저장하지 않은 변경을 먼저 저장하거나 되돌리세요' : ''} onClick={() => restore(b)}>
+                  이 백업으로 되돌리기
+                </button>
+              </div>
             ))}
-          </ul>
-        </div>
-      ) : null}
-
-      <div className="target-body" id={`${tabsId}-panel`} role={!isMarkdown && target.schema ? 'tabpanel' : undefined} aria-labelledby={!isMarkdown && target.schema ? `${tabsId}-${tab}` : undefined}>
+          </div>
+        ) : null}
         {!loaded ? (
           <div className="muted">{error ? '파일을 열지 못했습니다. 위 오류를 확인하세요. 아무것도 바뀌지 않았습니다.' : '불러오는 중…'}</div>
         ) : target.id === 'claude.user.state' ? (
